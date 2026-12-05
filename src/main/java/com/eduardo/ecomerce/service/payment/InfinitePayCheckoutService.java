@@ -101,7 +101,12 @@ public class InfinitePayCheckoutService {
         order.setCustomerPhone(DocumentNumbers.onlyDigits(input.payerPhone()));
         orderRepository.save(order);
 
-        log.info("Link da InfinitePay criado para o pedido {} (slug: {})", order.getId(), order.getPaymentId());
+        if (order.getPaymentId() != null) {
+            log.info("Link da InfinitePay criado para o pedido {} — válido até {} (slug: {})",
+                    order.getId(), validUntil(order), order.getPaymentId());
+        } else {
+            log.info("Link da InfinitePay criado para o pedido {} — válido até {}", order.getId(), validUntil(order));
+        }
         return new InfinitePayCheckoutOutput(response.url());
     }
 

@@ -333,6 +333,8 @@ public class OrderService {
 
             LocalDateTime graceEnd = order.getPaymentDeadline().plusMinutes(INFINITEPAY_CONFIRMATION_GRACE_MINUTES);
             if (LocalDateTime.now(clock).isBefore(graceEnd)) {
+                log.info("Pedido {} InfinitePay ainda na carência de confirmação — expira a partir de {}",
+                        orderId, graceEnd);
                 return false;
             }
 

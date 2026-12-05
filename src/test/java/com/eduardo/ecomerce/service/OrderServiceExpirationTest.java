@@ -277,6 +277,31 @@ class OrderServiceExpirationTest {
     }
 
     @Test
+    void expireInfinitePayOrder_dentroDaCarencia_logaQuandoExpira(CapturedOutput output) {
+        Order order = infinitePayOrder(LocalDateTime.now(clock).minusMinutes(Order.PAYMENT_WINDOW_MINUTES + 2));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+
+        service.expireInfinitePayOrder(order.getId());
+
+        LocalDateTime graceEnd = order.getPaymentDeadline()
+                .plusMinutes(OrderService.INFINITEPAY_CONFIRMATION_GRACE_MINUTES);
+        assertThat(output).contains("Pedido " + order.getId()
+                + " InfinitePay ainda na carência de confirmação — expira a partir de " + graceEnd);
+    }
+
+    @Test
+    void expireInfinitePayOrder_aposCarencia_naoLogaCarencia(CapturedOutput output) {
+        Order order = infinitePayOrder(LocalDateTime.now(clock).minusMinutes(
+                Order.PAYMENT_WINDOW_MINUTES + OrderService.INFINITEPAY_CONFIRMATION_GRACE_MINUTES + 1));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+
+        service.expireInfinitePayOrder(order.getId());
+
+        assertThat(output).doesNotContain("carência de confirmação")
+                .contains("Pedido " + order.getId() + " InfinitePay expirado sem pagamento confirmado");
+    }
+
+    @Test
     void expireInfinitePayOrder_pedidoJaPago_naoAltera() {
         Order order = infinitePayOrder(LocalDateTime.now(clock).minusMinutes(60));
         order.setStatus(OrderStatus.PAID);

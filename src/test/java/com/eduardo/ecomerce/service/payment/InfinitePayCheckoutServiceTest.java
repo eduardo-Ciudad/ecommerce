@@ -27,6 +27,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -48,7 +50,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class InfinitePayCheckoutServiceTest {
 
     private static final String EMAIL = "maria@teste.com";
@@ -235,6 +237,29 @@ class InfinitePayCheckoutServiceTest {
         service.createCheckout(input(), EMAIL);
 
         assertThat(order.getPaymentId()).isEqualTo("abc");
+    }
+
+    @Test
+    void createCheckout_respostaSemSlug_logaPrazoSemSlug(CapturedOutput output) {
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(client.createLink(any())).thenReturn(new CreateLinkResponse(LINK_URL, null));
+
+        service.createCheckout(input(), EMAIL);
+
+        assertThat(output)
+                .contains("Link da InfinitePay criado para o pedido " + orderId + " — válido até " + expectedValidUntil())
+                .doesNotContain("slug");
+    }
+
+    @Test
+    void createCheckout_respostaComSlug_logaPrazoESlug(CapturedOutput output) {
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(client.createLink(any())).thenReturn(new CreateLinkResponse(LINK_URL, "abc"));
+
+        service.createCheckout(input(), EMAIL);
+
+        assertThat(output).contains("Link da InfinitePay criado para o pedido " + orderId
+                + " — válido até " + expectedValidUntil() + " (slug: abc)");
     }
 
     @Test
@@ -452,6 +477,12 @@ class InfinitePayCheckoutServiceTest {
                 orderRepository, client, properties, new InfinitePayItemsBuilder(), eventPublisher, clock, emailService);
         ReflectionTestUtils.setField(created, "frontendUrl", "https://www.gabikidstore.com/");
         return created;
+    }
+
+    private String expectedValidUntil() {
+        return order.getPaymentDeadline().atZone(ZoneId.systemDefault())
+                .toOffsetDateTime().truncatedTo(ChronoUnit.SECONDS)
+                .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     private InfinitePayCheckoutInput input() {

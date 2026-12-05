@@ -11,12 +11,16 @@ import com.eduardo.ecomerce.service.payment.InfinitePayConfirmation;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.security.Principal;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -25,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+@ExtendWith(OutputCaptureExtension.class)
 class InfinitePayControllerTest {
 
     private static final String EMAIL = "maria@teste.com";
@@ -142,6 +147,38 @@ class InfinitePayControllerTest {
                                 """.formatted(ORDER_ID)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PAID"));
+    }
+
+    @Test
+    void confirm_logaEntradaEResultado(CapturedOutput output) throws Exception {
+        when(service.confirmForCustomer(any(InfinitePayReturnInput.class), eqEmail()))
+                .thenReturn(InfinitePayConfirmation.NOT_PAID);
+
+        performConfirm().andExpect(status().isOk());
+
+        assertThat(output)
+                .contains("Retorno da InfinitePay — pedido " + ORDER_ID + ", transação trx-1")
+                .contains("Retorno da InfinitePay processado — pedido " + ORDER_ID + ": NOT_PAID");
+    }
+
+    @Test
+    void confirm_erroDeNegocio_logaSoAEntrada(CapturedOutput output) throws Exception {
+        when(service.confirmForCustomer(any(InfinitePayReturnInput.class), eqEmail()))
+                .thenThrow(new BusinessException("Pedido não pertence ao usuário autenticado"));
+
+        performConfirm().andExpect(status().is4xxClientError());
+
+        assertThat(output)
+                .contains("Retorno da InfinitePay — pedido " + ORDER_ID + ", transação trx-1")
+                .doesNotContain("Retorno da InfinitePay processado");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions performConfirm() throws Exception {
+        return mockMvc.perform(post("/payments/infinitepay/confirm").principal(principal)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"orderNsu":"%s","transactionNsu":"trx-1","slug":"abc"}
+                        """.formatted(ORDER_ID)));
     }
 
     private org.springframework.test.web.servlet.ResultActions performWebhook() throws Exception {

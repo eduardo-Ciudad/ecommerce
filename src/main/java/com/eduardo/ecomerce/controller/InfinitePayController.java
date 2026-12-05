@@ -69,7 +69,9 @@ public class InfinitePayController {
     @PostMapping("/confirm")
     public ResponseEntity<InfinitePayConfirmationOutput> confirm(
             @Valid @RequestBody InfinitePayReturnInput input, Principal principal) {
+        log.info("Retorno da InfinitePay — pedido {}, transação {}", input.orderNsu(), input.transactionNsu());
         InfinitePayConfirmation result = checkoutService.confirmForCustomer(input, principal.getName());
+        log.info("Retorno da InfinitePay processado — pedido {}: {}", input.orderNsu(), result);
         return ResponseEntity.ok(new InfinitePayConfirmationOutput(result));
     }
 }
