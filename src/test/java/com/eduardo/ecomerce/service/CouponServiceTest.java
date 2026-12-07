@@ -9,6 +9,8 @@ import com.eduardo.ecomerce.domain.user.User;
 import com.eduardo.ecomerce.domain.user.UserRepository;
 import com.eduardo.ecomerce.dto.input.coupon.CouponInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
+import com.eduardo.ecomerce.dto.output.coupon.AvailableCouponOutput;
+import com.eduardo.ecomerce.dto.output.coupon.CouponHighlightOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
 import com.eduardo.ecomerce.infra.exception.BusinessException;
@@ -85,7 +87,7 @@ class CouponServiceTest {
     }
 
     private static CouponInput input(String code, BigDecimal percent, Boolean active) {
-        return new CouponInput(code, percent, active, null, null, null, null, null);
+        return new CouponInput(code, percent, active, null, null, null, null, null, null);
     }
 
     private User buildUser(UUID id, String name) {
@@ -134,7 +136,7 @@ class CouponServiceTest {
     @Test
     void shouldCreateFirstPurchaseCouponWithLimitsAndExpiryAtEndOfDayInSaoPaulo() {
         CouponInput input = new CouponInput("bemvindo10", new BigDecimal("10"), true,
-                true, null, 500, 1, LocalDate.of(2026, 12, 31));
+                true, null, 500, 1, LocalDate.of(2026, 12, 31), null);
         when(couponRepository.existsByCode("BEMVINDO10")).thenReturn(false);
 
         CouponOutput output = couponService.create(input);
@@ -152,7 +154,7 @@ class CouponServiceTest {
         when(couponRepository.existsByCode("HOJE")).thenReturn(false);
 
         CouponOutput output = lateNight.create(new CouponInput("HOJE", new BigDecimal("10"), true,
-                null, null, null, null, LocalDate.of(2026, 12, 7)));
+                null, null, null, null, LocalDate.of(2026, 12, 7), null));
 
         assertThat(output.expiresAt()).isEqualTo(OffsetDateTime.parse("2026-12-07T23:59:59-03:00"));
     }
@@ -162,7 +164,8 @@ class CouponServiceTest {
         when(couponRepository.existsByCode("VELHO")).thenReturn(false);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> couponService.create(
-                new CouponInput("VELHO", new BigDecimal("10"), true, null, null, null, null, LocalDate.of(2026, 12, 6))));
+                new CouponInput("VELHO", new BigDecimal("10"), true,
+                        null, null, null, null, LocalDate.of(2026, 12, 6), null)));
 
         assertThat(ex.getMessage()).isEqualTo("A validade do cupom não pode ser uma data passada");
         verify(couponRepository, never()).save(any());
@@ -175,7 +178,7 @@ class CouponServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId, "Ana")));
 
         CouponOutput output = couponService.create(new CouponInput("ANA10", new BigDecimal("10"), true,
-                null, userId, null, null, null));
+                null, userId, null, null, null, null));
 
         assertThat(output.userId()).isEqualTo(userId);
     }
@@ -187,7 +190,7 @@ class CouponServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> couponService.create(
-                new CouponInput("ANA10", new BigDecimal("10"), true, null, userId, null, null, null)));
+                new CouponInput("ANA10", new BigDecimal("10"), true, null, userId, null, null, null, null)));
         verify(couponRepository, never()).save(any());
     }
 
@@ -516,6 +519,121 @@ class CouponServiceTest {
         assertThrows(ResourceNotFoundException.class,
                 () -> couponService.createPersonalCoupon(userId, new BigDecimal("10"), 30, "VOLTA"));
         verify(couponRepository, never()).save(any());
+    }
+
+
+    // ---------- Cupons disponíveis e destaque ----------
+
+    @Test
+    void shouldSaveListedFlagFromInput() {
+        when(couponRepository.existsByCode("BEMVINDO10")).thenReturn(false);
+
+        CouponOutput output = couponService.create(new CouponInput("BEMVINDO10", new BigDecimal("10"), true,
+                true, null, null, 1, null, true));
+
+        assertThat(output.listed()).isTrue();
+    }
+
+    @Test
+    void shouldListFirstPurchaseCouponForCustomerWhoNeverBought() {
+        UUID userId = UUID.randomUUID();
+        Coupon welcome = buildCoupon(UUID.randomUUID(), "BEMVINDO10", "10", true);
+        welcome.setFirstPurchaseOnly(true);
+        welcome.setListed(true);
+        when(couponRepository.findAvailableCandidates(userId)).thenReturn(List.of(welcome));
+        when(orderRepository.existsByUserIdAndStatusIn(userId, CouponService.PURCHASED_STATUSES)).thenReturn(false);
+
+        List<AvailableCouponOutput> available = couponService.findAvailableFor(userId);
+
+        assertThat(available).singleElement().satisfies(coupon -> {
+            assertThat(coupon.code()).isEqualTo("BEMVINDO10");
+            assertThat(coupon.discountPercent()).isEqualByComparingTo("10");
+            assertThat(coupon.firstPurchaseOnly()).isTrue();
+            assertThat(coupon.personal()).isFalse();
+        });
+    }
+
+    @Test
+    void shouldHideFirstPurchaseCouponFromCustomerWhoAlreadyBought() {
+        UUID userId = UUID.randomUUID();
+        Coupon welcome = buildCoupon(UUID.randomUUID(), "BEMVINDO10", "10", true);
+        welcome.setFirstPurchaseOnly(true);
+        welcome.setListed(true);
+        when(couponRepository.findAvailableCandidates(userId)).thenReturn(List.of(welcome));
+        when(orderRepository.existsByUserIdAndStatusIn(userId, CouponService.PURCHASED_STATUSES)).thenReturn(true);
+
+        assertThat(couponService.findAvailableFor(userId)).isEmpty();
+    }
+
+    @Test
+    void shouldHideExpiredExhaustedAndAlreadyUsedCoupons() {
+        UUID userId = UUID.randomUUID();
+        Coupon expired = buildCoupon(UUID.randomUUID(), "VENCIDO", "10", true);
+        expired.setExpiresAt(OffsetDateTime.parse("2026-12-06T23:59:59-03:00"));
+        Coupon exhausted = buildCoupon(UUID.randomUUID(), "ESGOTADO", "10", true);
+        exhausted.setMaxUses(5);
+        Coupon used = buildCoupon(UUID.randomUUID(), "USADO", "10", true);
+        used.setMaxUsesPerUser(1);
+        Coupon valid = buildCoupon(UUID.randomUUID(), "VALIDO", "5", true);
+        when(couponRepository.findAvailableCandidates(userId)).thenReturn(List.of(expired, exhausted, used, valid));
+        when(orderRepository.countByCouponIdAndStatusNot(exhausted.getId(), OrderStatus.CANCELLED)).thenReturn(5L);
+        when(orderRepository.countByCouponIdAndUserIdAndStatusNot(used.getId(), userId, OrderStatus.CANCELLED))
+                .thenReturn(1L);
+
+        assertThat(couponService.findAvailableFor(userId))
+                .extracting(AvailableCouponOutput::code)
+                .containsExactly("VALIDO");
+    }
+
+    @Test
+    void shouldListPersonalCouponOnlyForItsOwner() {
+        UUID ownerId = UUID.randomUUID();
+        Coupon personal = buildCoupon(UUID.randomUUID(), "VOLTA-ANA-7K2Q", "10", true);
+        personal.setUser(buildUser(ownerId, "Ana"));
+        UUID otherId = UUID.randomUUID();
+        when(couponRepository.findAvailableCandidates(ownerId)).thenReturn(List.of(personal));
+        when(couponRepository.findAvailableCandidates(otherId)).thenReturn(List.of(personal));
+
+        assertThat(couponService.findAvailableFor(ownerId))
+                .singleElement()
+                .satisfies(coupon -> assertThat(coupon.personal()).isTrue());
+        assertThat(couponService.findAvailableFor(otherId)).isEmpty();
+    }
+
+    @Test
+    void shouldHighlightFirstValidFirstPurchaseCoupon() {
+        Coupon expired = buildCoupon(UUID.randomUUID(), "VELHO15", "15", true);
+        expired.setExpiresAt(OffsetDateTime.parse("2026-12-01T23:59:59-03:00"));
+        Coupon exhausted = buildCoupon(UUID.randomUUID(), "LIMITADO12", "12", true);
+        exhausted.setMaxUses(100);
+        Coupon welcome = buildCoupon(UUID.randomUUID(), "BEMVINDO10", "10", true);
+        when(couponRepository.findHighlightCandidates()).thenReturn(List.of(expired, exhausted, welcome));
+        when(orderRepository.countByCouponIdAndStatusNot(exhausted.getId(), OrderStatus.CANCELLED)).thenReturn(100L);
+
+        Optional<CouponHighlightOutput> highlight = couponService.findHighlight();
+
+        assertThat(highlight).hasValueSatisfying(coupon -> {
+            assertThat(coupon.code()).isEqualTo("BEMVINDO10");
+            assertThat(coupon.discountPercent()).isEqualByComparingTo("10");
+        });
+    }
+
+    @Test
+    void shouldReturnEmptyHighlightWhenThereIsNoCandidate() {
+        when(couponRepository.findHighlightCandidates()).thenReturn(List.of());
+
+        assertThat(couponService.findHighlight()).isEmpty();
+    }
+
+    @Test
+    void shouldNeverListPersonalCouponAsPublic() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId, "Ana")));
+        when(couponRepository.existsByCode(anyString())).thenReturn(false);
+
+        CouponOutput output = couponService.createPersonalCoupon(userId, new BigDecimal("10"), 30, "VOLTA");
+
+        assertThat(output.listed()).isFalse();
     }
 
 

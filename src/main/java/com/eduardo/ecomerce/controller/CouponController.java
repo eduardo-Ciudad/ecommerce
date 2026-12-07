@@ -2,6 +2,8 @@ package com.eduardo.ecomerce.controller;
 
 import com.eduardo.ecomerce.dto.input.coupon.CouponInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
+import com.eduardo.ecomerce.dto.output.coupon.AvailableCouponOutput;
+import com.eduardo.ecomerce.dto.output.coupon.CouponHighlightOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
 import com.eduardo.ecomerce.infra.security.SecurityUtils;
@@ -18,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -38,6 +41,29 @@ public class CouponController {
     })
     public ResponseEntity<CouponValidationOutput> validate(@RequestParam String code) {
         return ResponseEntity.ok(couponService.validateForCheckout(code, SecurityUtils.getAuthenticatedUserId()));
+    }
+
+
+    @GetMapping("/available")
+    @Operation(summary = "Cupons disponíveis", description = "Lista os cupons que o cliente logado pode usar agora: públicos marcados para aparecer no site e os pessoais dele, já filtrados pelas regras de validade, primeira compra e limites de uso")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Lista retornada (pode ser vazia)"),
+            @ApiResponse(responseCode = "401", description = "Usuário não autenticado")
+    })
+    public ResponseEntity<List<AvailableCouponOutput>> available() {
+        return ResponseEntity.ok(couponService.findAvailableFor(SecurityUtils.getAuthenticatedUserId()));
+    }
+
+    @GetMapping("/highlight")
+    @Operation(summary = "Cupom em destaque", description = "Cupom público de primeira compra em vigor, para os banners do site. Endpoint público.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Cupom em destaque"),
+            @ApiResponse(responseCode = "204", description = "Nenhum cupom em destaque no momento")
+    })
+    public ResponseEntity<CouponHighlightOutput> highlight() {
+        return couponService.findHighlight()
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
 

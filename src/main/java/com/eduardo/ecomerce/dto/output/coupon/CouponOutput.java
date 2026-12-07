@@ -15,6 +15,7 @@ public record CouponOutput(
         Integer maxUses,
         Integer maxUsesPerUser,
         OffsetDateTime expiresAt,
+        Boolean listed,
         long usesCount,
         LocalDateTime createdAt
 ) {

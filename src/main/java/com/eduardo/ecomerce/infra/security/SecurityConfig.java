@@ -71,6 +71,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/shipping/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/feeds/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/coupons/validate").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/coupons/available").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/coupons/highlight").permitAll()
 
                         // Documentação pública
                         .requestMatchers(

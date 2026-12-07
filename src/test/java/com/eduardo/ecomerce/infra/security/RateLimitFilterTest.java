@@ -112,6 +112,32 @@ class RateLimitFilterTest {
     }
 
     @Test
+    @DisplayName("Cupom em destaque não consome o limite de /coupons")
+    void highlightIsExemptAndDoesNotConsumeCouponsBucket() throws Exception {
+        for (int i = 0; i < 50; i++) {
+            var request = new MockHttpServletRequest("GET", "/coupons/highlight");
+            request.setRemoteAddr("10.0.0.9");
+            var response = new MockHttpServletResponse();
+            filter.doFilterInternal(request, response, filterChain);
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        for (int i = 0; i < 10; i++) {
+            var request = new MockHttpServletRequest("GET", "/coupons/validate");
+            request.setRemoteAddr("10.0.0.9");
+            var response = new MockHttpServletResponse();
+            filter.doFilterInternal(request, response, filterChain);
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        var request = new MockHttpServletRequest("GET", "/coupons/validate");
+        request.setRemoteAddr("10.0.0.9");
+        var response = new MockHttpServletResponse();
+        filter.doFilterInternal(request, response, filterChain);
+        assertThat(response.getStatus()).isEqualTo(429);
+    }
+
+    @Test
     @DisplayName("Deve extrair IP de X-Forwarded-For quando presente")
     void extractsIpFromXForwardedFor() throws Exception {
         for (int i = 0; i < 10; i++) {

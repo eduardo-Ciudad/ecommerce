@@ -8,6 +8,8 @@ import com.eduardo.ecomerce.domain.order.OrderStatus;
 import com.eduardo.ecomerce.domain.user.User;
 import com.eduardo.ecomerce.domain.user.UserRepository;
 import com.eduardo.ecomerce.dto.input.coupon.CouponInput;
+import com.eduardo.ecomerce.dto.output.coupon.AvailableCouponOutput;
+import com.eduardo.ecomerce.dto.output.coupon.CouponHighlightOutput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
@@ -25,6 +27,7 @@ import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -32,6 +35,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -140,7 +144,7 @@ public class CouponService {
         );
     }
 
-    
+
     public Coupon resolveForOrder(String rawCode, UUID userId) {
         String code = requireCode(rawCode);
         Coupon coupon = couponRepository.findActiveByCodeForUpdate(code)
@@ -148,6 +152,36 @@ public class CouponService {
 
         checkEligibility(coupon, userId);
         return coupon;
+    }
+
+    /** Cupons que o cliente logado pode usar agora, já filtrados pelas mesmas regras do checkout. */
+    @Transactional(readOnly = true)
+    public List<AvailableCouponOutput> findAvailableFor(UUID userId) {
+        return couponRepository.findAvailableCandidates(userId).stream()
+                .filter(coupon -> eligibilityError(coupon, userId).isEmpty())
+                .map(coupon -> new AvailableCouponOutput(
+                        coupon.getCode(),
+                        coupon.getDiscountPercent(),
+                        Boolean.TRUE.equals(coupon.getFirstPurchaseOnly()),
+                        coupon.isPersonal(),
+                        coupon.getExpiresAt()
+                ))
+                .toList();
+    }
+
+    /** Cupom público de primeira compra para os banners do site. Vazio quando não há nenhum em vigor. */
+    @Transactional(readOnly = true)
+    public Optional<CouponHighlightOutput> findHighlight() {
+        Instant now = clock.instant();
+        return couponRepository.findHighlightCandidates().stream()
+                .filter(coupon -> !coupon.isExpired(now))
+                .filter(coupon -> coupon.getMaxUses() == null || countUses(coupon) < coupon.getMaxUses())
+                .findFirst()
+                .map(coupon -> new CouponHighlightOutput(
+                        coupon.getCode(),
+                        coupon.getDiscountPercent(),
+                        coupon.getExpiresAt()
+                ));
     }
 
     @Transactional
@@ -162,6 +196,7 @@ public class CouponService {
         coupon.setDiscountPercent(discountPercent);
         coupon.setActive(true);
         coupon.setFirstPurchaseOnly(false);
+        coupon.setListed(false);
         coupon.setUser(user);
         coupon.setMaxUses(1);
         coupon.setMaxUsesPerUser(1);
@@ -184,34 +219,45 @@ public class CouponService {
 
 
     private void checkEligibility(Coupon coupon, UUID userId) {
+        Optional<String> error = eligibilityError(coupon, userId);
+        if (error.isPresent()) {
+            throw new BusinessException(error.get());
+        }
+    }
+
+    /** Regra única de elegibilidade: o checkout lança o motivo como erro, a lista de disponíveis só filtra. */
+    private Optional<String> eligibilityError(Coupon coupon, UUID userId) {
         if (coupon.isExpired(clock.instant())) {
-            throw new BusinessException("Este cupom expirou");
+            return Optional.of("Este cupom expirou");
         }
 
         if (coupon.isPersonal() && !coupon.getUser().getId().equals(userId)) {
-            throw new BusinessException("Este cupom não é válido para sua conta");
+            return Optional.of("Este cupom não é válido para sua conta");
         }
 
         if (Boolean.TRUE.equals(coupon.getFirstPurchaseOnly())
                 && orderRepository.existsByUserIdAndStatusIn(userId, PURCHASED_STATUSES)) {
-            throw new BusinessException("Cupom válido só na primeira compra");
+            return Optional.of("Cupom válido só na primeira compra");
         }
 
         if (coupon.getMaxUses() != null
                 && orderRepository.countByCouponIdAndStatusNot(coupon.getId(), OrderStatus.CANCELLED) >= coupon.getMaxUses()) {
-            throw new BusinessException("Este cupom esgotou");
+            return Optional.of("Este cupom esgotou");
         }
 
         if (coupon.getMaxUsesPerUser() != null
                 && orderRepository.countByCouponIdAndUserIdAndStatusNot(coupon.getId(), userId, OrderStatus.CANCELLED)
                 >= coupon.getMaxUsesPerUser()) {
-            throw new BusinessException("Você já usou este cupom");
+            return Optional.of("Você já usou este cupom");
         }
+
+        return Optional.empty();
     }
 
     private void applyRules(Coupon coupon, CouponInput input) {
         coupon.setDiscountPercent(input.discountPercent());
         coupon.setFirstPurchaseOnly(Boolean.TRUE.equals(input.firstPurchaseOnly()));
+        coupon.setListed(Boolean.TRUE.equals(input.listed()));
         coupon.setMaxUses(input.maxUses());
         coupon.setMaxUsesPerUser(input.maxUsesPerUser());
         coupon.setUser(input.userId() == null ? null : userRepository.findById(input.userId())
@@ -311,6 +357,7 @@ public class CouponService {
                 coupon.getMaxUses(),
                 coupon.getMaxUsesPerUser(),
                 coupon.getExpiresAt(),
+                coupon.getListed(),
                 usesCount,
                 coupon.getCreatedAt()
         );

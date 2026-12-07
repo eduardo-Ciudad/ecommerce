@@ -22,6 +22,26 @@ public interface CouponRepository extends JpaRepository<Coupon, UUID> {
     @Query("SELECT c FROM Coupon c WHERE c.code = :code AND c.active = true")
     Optional<Coupon> findActiveByCodeForUpdate(@Param("code") String code);
 
+    /** Cupons que podem aparecer em "Cupons disponíveis": públicos marcados como listed ou pessoais do cliente. */
+    @Query("""
+            SELECT c FROM Coupon c
+            LEFT JOIN c.user u
+            WHERE c.active = true
+              AND ((c.listed = true AND u IS NULL) OR u.id = :userId)
+            ORDER BY c.discountPercent DESC, c.createdAt DESC
+            """)
+    List<Coupon> findAvailableCandidates(@Param("userId") UUID userId);
+
+    @Query("""
+            SELECT c FROM Coupon c
+            WHERE c.active = true
+              AND c.listed = true
+              AND c.firstPurchaseOnly = true
+              AND c.user IS NULL
+            ORDER BY c.discountPercent DESC, c.createdAt DESC
+            """)
+    List<Coupon> findHighlightCandidates();
+
     @Query("""
             SELECT o.coupon.id AS couponId, COUNT(o) AS uses
             FROM Order o

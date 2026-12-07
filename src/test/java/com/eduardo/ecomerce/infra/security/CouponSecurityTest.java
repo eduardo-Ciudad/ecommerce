@@ -3,6 +3,8 @@ package com.eduardo.ecomerce.infra.security;
 import com.eduardo.ecomerce.controller.CouponController;
 import com.eduardo.ecomerce.domain.user.User;
 import com.eduardo.ecomerce.domain.user.UserRole;
+import com.eduardo.ecomerce.dto.output.coupon.AvailableCouponOutput;
+import com.eduardo.ecomerce.dto.output.coupon.CouponHighlightOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
 import com.eduardo.ecomerce.infra.exception.BusinessException;
@@ -18,6 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -101,6 +105,45 @@ class CouponSecurityTest {
     }
 
     @Test
+    @DisplayName("Cliente autenticado vê os cupons disponíveis para ele")
+    void clientCanListAvailableCoupons() throws Exception {
+        when(couponService.findAvailableFor(CLIENT_ID)).thenReturn(List.of(
+                new AvailableCouponOutput("BEMVINDO10", new BigDecimal("10.00"), true, false, null)));
+
+        mockMvc.perform(get("/coupons/available").with(user(client())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("BEMVINDO10"))
+                .andExpect(jsonPath("$[0].firstPurchaseOnly").value(true));
+    }
+
+    @Test
+    @DisplayName("Cupons disponíveis sem login é bloqueado")
+    void availableRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/coupons/available"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Cupom em destaque é público")
+    void highlightIsPublic() throws Exception {
+        when(couponService.findHighlight()).thenReturn(Optional.of(
+                new CouponHighlightOutput("BEMVINDO10", new BigDecimal("10.00"), null)));
+
+        mockMvc.perform(get("/coupons/highlight"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("BEMVINDO10"));
+    }
+
+    @Test
+    @DisplayName("Sem cupom em destaque responde 204")
+    void highlightWithoutCouponReturnsNoContent() throws Exception {
+        when(couponService.findHighlight()).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/coupons/highlight"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     @DisplayName("Cliente não consegue criar cupom")
     void clientCannotCreateCoupon() throws Exception {
         mockMvc.perform(post("/coupons").with(user("cliente").roles("CLIENT"))
@@ -122,7 +165,7 @@ class CouponSecurityTest {
     void adminCanCreateCoupon() throws Exception {
         when(couponService.create(any())).thenReturn(
                 new CouponOutput(UUID.randomUUID(), "TESTE10", new BigDecimal("10.00"), true,
-                        false, null, null, null, null, 0, LocalDateTime.now()));
+                        false, null, null, null, null, false, 0, LocalDateTime.now()));
 
         mockMvc.perform(post("/coupons").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))

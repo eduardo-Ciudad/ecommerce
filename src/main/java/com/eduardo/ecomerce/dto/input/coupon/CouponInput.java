@@ -38,6 +38,8 @@ public record CouponInput(
         @Positive(message = "Limite de usos por cliente deve ser maior que zero")
         Integer maxUsesPerUser,
 
-        LocalDate expiresOn
+        LocalDate expiresOn,
+
+        Boolean listed
 ) {
 }

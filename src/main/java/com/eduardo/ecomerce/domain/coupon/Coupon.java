@@ -35,6 +35,9 @@ public class Coupon {
     @Column(name = "first_purchase_only", nullable = false)
     private Boolean firstPurchaseOnly = false;
 
+    @Column(nullable = false)
+    private Boolean listed = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;

@@ -33,6 +33,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/coupons", 10
     );
 
+    /** Leituras públicas e baratas chamadas em toda página; não podem consumir o limite do checkout. */
+    private static final Set<String> EXEMPT_PATHS = Set.of("/coupons/highlight");
+
     private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
             .expireAfterAccess(1, TimeUnit.MINUTES)
             .maximumSize(1000)
@@ -54,6 +57,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
 
         String path = request.getRequestURI();
+
+        if (EXEMPT_PATHS.contains(path)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         var matchedLimit = RATE_LIMITS.entrySet().stream()
                 .filter(e -> path.startsWith(e.getKey()))
