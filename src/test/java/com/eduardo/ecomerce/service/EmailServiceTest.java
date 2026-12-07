@@ -24,6 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -169,5 +170,25 @@ class EmailServiceTest {
         doThrow(new MailSendException("SMTP fora")).when(mailSender).send(any(SimpleMailMessage.class));
 
         assertDoesNotThrow(() -> emailService.sendAdminAlert("Assunto", "Texto"));
+    }
+
+    @Test
+    void shouldSendPlainTextFromStoreSender() {
+        emailService.sendPlainText("ana@example.com", "Assunto", "Corpo");
+
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        SimpleMailMessage message = captor.getValue();
+        assertThat(message.getFrom()).isEqualTo("no-reply@gabikids.com");
+        assertThat(message.getTo()[0]).isEqualTo("ana@example.com");
+        assertThat(message.getSubject()).isEqualTo("Assunto");
+        assertThat(message.getText()).isEqualTo("Corpo");
+    }
+
+    @Test
+    void shouldPropagateFailureOnPlainTextSoCallerKnows() {
+        doThrow(new MailSendException("smtp fora")).when(mailSender).send(any(SimpleMailMessage.class));
+
+        assertThrows(MailSendException.class, () -> emailService.sendPlainText("ana@example.com", "Assunto", "Corpo"));
     }
 }

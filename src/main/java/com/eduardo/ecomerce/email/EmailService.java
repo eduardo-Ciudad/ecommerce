@@ -121,6 +121,17 @@ public class EmailService {
         }
     }
 
+    /** Envio síncrono: quem chama precisa saber se o e-mail saiu (a falha propaga como MailException). */
+    public void sendPlainText(String recipient, String subject, String body) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(sender);
+        message.setTo(recipient);
+        message.setSubject(subject);
+        message.setText(body);
+        mailSender.send(message);
+        log.info("Email enviado — assunto: {}", subject);
+    }
+
     @Async
     public void sendNewOrderNotification(OrderOutput order, String customerEmail) {
         try {

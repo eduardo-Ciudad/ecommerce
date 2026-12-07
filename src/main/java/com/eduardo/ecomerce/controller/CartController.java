@@ -2,6 +2,7 @@ package com.eduardo.ecomerce.controller;
 
 import com.eduardo.ecomerce.dto.input.cartitem.CartItemInput;
 import com.eduardo.ecomerce.dto.output.cart.CartOutput;
+import com.eduardo.ecomerce.dto.output.cart.ReorderOutput;
 import com.eduardo.ecomerce.infra.security.SecurityUtils;
 import com.eduardo.ecomerce.service.CartService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -68,5 +69,17 @@ public class CartController {
     public ResponseEntity<Void> removeItem(@PathVariable UUID id) {
         cartService.removeItem(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reorder/{orderId}")
+    @Operation(summary = "Refazer pedido", description = "Devolve ao carrinho os itens de um pedido do próprio cliente, limitados ao estoque atual. Itens esgotados ou parciais voltam em unavailable.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Itens devolvidos ao carrinho"),
+            @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
+            @ApiResponse(responseCode = "404", description = "Pedido não encontrado para este cliente")
+    })
+    public ResponseEntity<ReorderOutput> reorder(@PathVariable UUID orderId) {
+        UUID userId = SecurityUtils.getAuthenticatedUserId();
+        return ResponseEntity.ok(cartService.addItemsFromOrder(userId, orderId));
     }
 }

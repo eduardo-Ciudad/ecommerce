@@ -33,6 +33,32 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     List<Order> findByStatusAndCreatedAtBefore(OrderStatus status, LocalDateTime cutoff);
 
+    // ---------- Recuperação de pedidos não pagos ----------
+
+    @Query("""
+            SELECT DISTINCT o FROM Order o
+            JOIN FETCH o.user u
+            LEFT JOIN FETCH o.items i
+            LEFT JOIN FETCH i.variant v
+            LEFT JOIN FETCH v.product p
+            WHERE o.status = com.eduardo.ecomerce.domain.order.OrderStatus.CANCELLED
+              AND o.paidAt IS NULL
+              AND o.channel = com.eduardo.ecomerce.domain.order.OrderChannel.SITE
+              AND o.createdAt >= :since
+            ORDER BY o.createdAt DESC
+            """)
+    List<Order> findUnpaidSiteOrdersSince(@Param("since") LocalDateTime since);
+
+    @Query("""
+            SELECT o.user.id AS userId, MAX(o.createdAt) AS lastPurchaseAt
+            FROM Order o
+            WHERE o.user.id IN :userIds
+              AND o.status IN :statuses
+            GROUP BY o.user.id
+            """)
+    List<UserLastPurchase> findLastPurchaseByUserIds(@Param("userIds") Collection<UUID> userIds,
+                                                     @Param("statuses") Collection<OrderStatus> statuses);
+
     // ---------- Cupons ----------
 
     long countByCouponIdAndStatusNot(UUID couponId, OrderStatus status);

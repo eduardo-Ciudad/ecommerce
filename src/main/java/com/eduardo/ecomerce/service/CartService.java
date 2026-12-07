@@ -4,12 +4,17 @@ import com.eduardo.ecomerce.domain.cart.Cart;
 import com.eduardo.ecomerce.domain.cart.CartRepository;
 import com.eduardo.ecomerce.domain.cartitem.CartItem;
 import com.eduardo.ecomerce.domain.cartitem.CartItemRepository;
+import com.eduardo.ecomerce.domain.order.Order;
+import com.eduardo.ecomerce.domain.order.OrderRepository;
+import com.eduardo.ecomerce.domain.orderitem.OrderItem;
 import com.eduardo.ecomerce.domain.productvariant.ProductVariant;
 import com.eduardo.ecomerce.domain.productvariant.ProductVariantRepository;
 import com.eduardo.ecomerce.domain.user.User;
 import com.eduardo.ecomerce.domain.user.UserRepository;
 import com.eduardo.ecomerce.dto.input.cartitem.CartItemInput;
 import com.eduardo.ecomerce.dto.output.cart.CartOutput;
+import com.eduardo.ecomerce.dto.output.cart.ReorderOutput;
+import com.eduardo.ecomerce.dto.output.cart.ReorderUnavailableItemOutput;
 import com.eduardo.ecomerce.dto.output.cartitem.CartItemOutput;
 import com.eduardo.ecomerce.infra.exception.BusinessException;
 import com.eduardo.ecomerce.infra.exception.ResourceNotFoundException;
@@ -20,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.rmi.server.UID;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +39,7 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final UserRepository userRepository;
     private final ProductVariantRepository productVariantRepository;
+    private final OrderRepository orderRepository;
 
     @Transactional
     public CartOutput findByUserId(UUID userId) {
@@ -116,6 +123,53 @@ public class CartService {
 
         cartItemRepository.delete(item);
         log.info("Item removido do carrinho — itemId: {}", itemId);
+    }
+
+
+    @Transactional
+    public ReorderOutput addItemsFromOrder(UUID userId, UUID orderId) {
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido não encontrado"));
+
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseGet(() -> createCart(userId));
+
+        List<ReorderUnavailableItemOutput> unavailable = new ArrayList<>();
+        for (OrderItem orderItem : order.getItems()) {
+            int requested = orderItem.getQuantity();
+            int available = restoreItem(cart, orderItem.getVariant(), requested);
+            if (available < requested) {
+                unavailable.add(new ReorderUnavailableItemOutput(
+                        orderItem.getProductName(), orderItem.getSize(), orderItem.getColor(), requested, available));
+            }
+        }
+
+        log.info("Pedido refeito no carrinho — usuário: {}, orderId: {}, indisponíveis: {}", userId, orderId, unavailable.size());
+        return new ReorderOutput(toOutput(cart), unavailable);
+    }
+
+    private int restoreItem(Cart cart, ProductVariant variant, int requested) {
+        if (variant == null || !Boolean.TRUE.equals(variant.getProduct().getActive()) || variant.getStock() <= 0) {
+            return 0;
+        }
+
+        Optional<CartItem> existing = cartItemRepository.findByCartIdAndVariantId(cart.getId(), variant.getId());
+        int inCart = existing.map(CartItem::getQuantity).orElse(0);
+        int target = Math.min(Math.max(requested, inCart), variant.getStock());
+
+        if (existing.isPresent()) {
+            if (target > inCart) {
+                existing.get().setQuantity(target);
+                cartItemRepository.save(existing.get());
+            }
+        } else {
+            CartItem newItem = new CartItem();
+            newItem.setCart(cart);
+            newItem.setVariant(variant);
+            newItem.setQuantity(target);
+            cartItemRepository.save(newItem);
+        }
+        return Math.min(target, requested);
     }
 
     private Cart createCart(UUID userId) {
