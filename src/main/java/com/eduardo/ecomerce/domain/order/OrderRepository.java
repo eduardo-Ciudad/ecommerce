@@ -33,6 +33,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     List<Order> findByStatusAndCreatedAtBefore(OrderStatus status, LocalDateTime cutoff);
 
+    // ---------- Cupons ----------
+
+    long countByCouponIdAndStatusNot(UUID couponId, OrderStatus status);
+
+    long countByCouponIdAndUserIdAndStatusNot(UUID couponId, UUID userId, OrderStatus status);
+
+    boolean existsByUserIdAndStatusIn(UUID userId, Collection<OrderStatus> statuses);
+
     // ---------- Dashboard do admin ----------
 
     long countByStatus(OrderStatus status);

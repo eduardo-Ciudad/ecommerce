@@ -1,6 +1,8 @@
 package com.eduardo.ecomerce.infra.security;
 
 import com.eduardo.ecomerce.controller.CouponController;
+import com.eduardo.ecomerce.domain.user.User;
+import com.eduardo.ecomerce.domain.user.UserRole;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
 import com.eduardo.ecomerce.infra.exception.BusinessException;
@@ -44,8 +46,19 @@ class CouponSecurityTest {
             {"code": "teste10", "discountPercent": 10}
             """;
 
+    private static final UUID CLIENT_ID = UUID.randomUUID();
+
     @Autowired
     private MockMvc mockMvc;
+
+    /** O /validate lê o id do usuário logado via SecurityUtils, então o principal precisa ser o User do domínio. */
+    private static User client() {
+        User user = new User();
+        user.setId(CLIENT_ID);
+        user.setEmail("cliente@example.com");
+        user.setRole(UserRole.CLIENT);
+        return user;
+    }
 
     @MockitoBean
     private JwtService jwtService;
@@ -59,11 +72,11 @@ class CouponSecurityTest {
     @Test
     @DisplayName("Cliente autenticado consegue validar cupom no checkout")
     void clientCanValidateCoupon() throws Exception {
-        when(couponService.validateForCheckout("teste10"))
-                .thenReturn(new CouponValidationOutput("TESTE10", new BigDecimal("10.00")));
+        when(couponService.validateForCheckout("teste10", CLIENT_ID))
+                .thenReturn(new CouponValidationOutput("TESTE10", new BigDecimal("10.00"), false, null));
 
         mockMvc.perform(get("/coupons/validate").param("code", "teste10")
-                        .with(user("cliente").roles("CLIENT")))
+                        .with(user(client())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("TESTE10"))
                 .andExpect(jsonPath("$.discountPercent").value(10.00));
@@ -72,11 +85,11 @@ class CouponSecurityTest {
     @Test
     @DisplayName("Cupom inválido no checkout retorna 422")
     void invalidCouponReturnsUnprocessable() throws Exception {
-        when(couponService.validateForCheckout("errado"))
-                .thenThrow(new BusinessException("Cupom inválido ou expirado"));
+        when(couponService.validateForCheckout("errado", CLIENT_ID))
+                .thenThrow(new BusinessException("Cupom inválido"));
 
         mockMvc.perform(get("/coupons/validate").param("code", "errado")
-                        .with(user("cliente").roles("CLIENT")))
+                        .with(user(client())))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -108,7 +121,8 @@ class CouponSecurityTest {
     @DisplayName("Admin cria cupom com sucesso")
     void adminCanCreateCoupon() throws Exception {
         when(couponService.create(any())).thenReturn(
-                new CouponOutput(UUID.randomUUID(), "TESTE10", new BigDecimal("10.00"), true, LocalDateTime.now()));
+                new CouponOutput(UUID.randomUUID(), "TESTE10", new BigDecimal("10.00"), true,
+                        false, null, null, null, null, 0, LocalDateTime.now()));
 
         mockMvc.perform(post("/coupons").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))

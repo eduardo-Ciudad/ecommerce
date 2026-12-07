@@ -6,9 +6,12 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
 
 public record CouponInput(
         @NotBlank(message = "Código é obrigatório")
@@ -23,6 +26,18 @@ public record CouponInput(
         @Digits(integer = 2, fraction = 2, message = "Percentual deve ter no máximo 2 casas decimais")
         BigDecimal discountPercent,
 
-        Boolean active
+        Boolean active,
+
+        Boolean firstPurchaseOnly,
+
+        UUID userId,
+
+        @Positive(message = "Limite de usos deve ser maior que zero")
+        Integer maxUses,
+
+        @Positive(message = "Limite de usos por cliente deve ser maior que zero")
+        Integer maxUsesPerUser,
+
+        LocalDate expiresOn
 ) {
 }

@@ -1,5 +1,6 @@
 package com.eduardo.ecomerce.domain.order;
 
+import com.eduardo.ecomerce.domain.coupon.Coupon;
 import com.eduardo.ecomerce.domain.orderitem.OrderItem;
 import com.eduardo.ecomerce.domain.user.User;
 import jakarta.persistence.*;
@@ -66,6 +67,10 @@ public class Order {
 
     @Column(name = "coupon_code", length = 50)
     private String couponCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coupon_id")
+    private Coupon coupon;
 
     @Column(name = "discount_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal discountAmount = BigDecimal.ZERO;

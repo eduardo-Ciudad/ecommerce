@@ -565,7 +565,7 @@ class OrderServiceTest {
         coupon.setCode("TESTE10");
         coupon.setDiscountPercent(new BigDecimal("10.00"));
 
-        when(couponService.resolveActiveCoupon("teste10")).thenReturn(coupon);
+        when(couponService.resolveForOrder("teste10", userId)).thenReturn(coupon);
         when(couponService.calculateDiscount(any(), any())).thenCallRealMethod();
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -577,6 +577,10 @@ class OrderServiceTest {
         assertThat(output.total()).isEqualByComparingTo("110.00");
         assertThat(output.couponCode()).isEqualTo("TESTE10");
         assertThat(output.shippingPrice()).isEqualByComparingTo("20.00");
+
+        ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(saved.capture());
+        assertThat(saved.getValue().getCoupon()).isSameAs(coupon);
     }
 
     @Test
@@ -587,7 +591,7 @@ class OrderServiceTest {
 
         OrderOutput output = orderService.create(userId, new CreateOrderInput(addressId, "PAC", "   "));
 
-        verify(couponService, never()).resolveActiveCoupon(any());
+        verify(couponService, never()).resolveForOrder(any(), any());
         assertThat(output.couponCode()).isNull();
         assertThat(output.discountAmount()).isEqualByComparingTo("0");
         assertThat(output.total()).isEqualByComparingTo("120.00");
@@ -601,7 +605,7 @@ class OrderServiceTest {
 
         OrderOutput output = orderService.create(userId, new CreateOrderInput(addressId, "PAC"));
 
-        verify(couponService, never()).resolveActiveCoupon(any());
+        verify(couponService, never()).resolveForOrder(any(), any());
         assertThat(output.discountAmount()).isEqualByComparingTo("0");
         assertThat(output.total()).isEqualByComparingTo("65.00");
     }
@@ -610,7 +614,7 @@ class OrderServiceTest {
     void shouldNotTouchStockOrSaveOrderWhenCouponIsInvalid() {
         UUID addressId = UUID.randomUUID();
         UUID userId = stubCheckoutWithCoupon(addressId, "50.00", 2, "20.00");
-        when(couponService.resolveActiveCoupon("errado"))
+        when(couponService.resolveForOrder("errado", userId))
                 .thenThrow(new BusinessException("Cupom inválido ou expirado"));
 
         BusinessException ex = assertThrows(BusinessException.class,
@@ -877,7 +881,7 @@ class OrderServiceTest {
         Coupon coupon = new Coupon();
         coupon.setCode("DEZ");
         coupon.setDiscountPercent(new BigDecimal("10.00"));
-        when(couponService.resolveActiveCoupon("DEZ")).thenReturn(coupon);
+        when(couponService.resolveForOrder("DEZ", userId)).thenReturn(coupon);
         when(couponService.calculateDiscount(any(), any())).thenCallRealMethod();
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 

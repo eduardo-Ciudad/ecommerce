@@ -105,7 +105,7 @@ public class OrderService {
 
         Coupon coupon = null;
         if (input.couponCode() != null && !input.couponCode().isBlank()) {
-            coupon = couponService.resolveActiveCoupon(input.couponCode());
+            coupon = couponService.resolveForOrder(input.couponCode(), userId);
         }
 
         Order order = new Order();
@@ -140,6 +140,7 @@ public class OrderService {
         BigDecimal discount = BigDecimal.ZERO;
         if (coupon != null) {
             discount = couponService.calculateDiscount(subtotal, coupon.getDiscountPercent());
+            order.setCoupon(coupon);
             order.setCouponCode(coupon.getCode());
             order.setDiscountAmount(discount);
         }

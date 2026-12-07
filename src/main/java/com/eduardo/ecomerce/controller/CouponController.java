@@ -4,6 +4,7 @@ import com.eduardo.ecomerce.dto.input.coupon.CouponInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.coupon.CouponOutput;
 import com.eduardo.ecomerce.dto.output.coupon.CouponValidationOutput;
+import com.eduardo.ecomerce.infra.security.SecurityUtils;
 import com.eduardo.ecomerce.service.CouponService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -29,14 +30,14 @@ public class CouponController {
 
 
     @GetMapping("/validate")
-    @Operation(summary = "Validar cupom", description = "Verifica se o cupom existe e está ativo, retornando o percentual de desconto para prévia no checkout")
+    @Operation(summary = "Validar cupom", description = "Verifica se o cupom é válido para o cliente logado (ativo, validade, dono, primeira compra e limites de uso) e retorna o desconto para prévia no checkout")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cupom válido"),
             @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
-            @ApiResponse(responseCode = "422", description = "Cupom inválido ou expirado")
+            @ApiResponse(responseCode = "422", description = "Cupom inválido, expirado, esgotado ou não aplicável ao cliente")
     })
     public ResponseEntity<CouponValidationOutput> validate(@RequestParam String code) {
-        return ResponseEntity.ok(couponService.validateForCheckout(code));
+        return ResponseEntity.ok(couponService.validateForCheckout(code, SecurityUtils.getAuthenticatedUserId()));
     }
 
 
