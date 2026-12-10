@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -69,6 +70,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
            OR (:n1 IS NOT NULL AND p.searchText LIKE :n1)
            OR (:n2 IS NOT NULL AND p.searchText LIKE :n2)
            OR (:n3 IS NOT NULL AND p.searchText LIKE :n3))
+      AND (:maxPrice IS NULL OR p.minPrice <= :maxPrice)
     """)
     Page<Product> searchByTokens(
             @Param("categoryIds") Collection<UUID> categoryIds,
@@ -89,6 +91,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             @Param("n1") String n1,
             @Param("n2") String n2,
             @Param("n3") String n3,
+            @Param("maxPrice") BigDecimal maxPrice,
             Pageable pageable
     );
 
@@ -106,6 +109,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             String codeQuery,
             boolean includeOutOfStock,
             SeasonalCollection collection,
+            BigDecimal maxPrice,
             Pageable pageable
     ) {
         List<String> patterns = namePatterns == null ? List.of() : namePatterns;
@@ -118,6 +122,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                 collection != null,
                 patternAt(colors, 0), patternAt(colors, 1), patternAt(colors, 2),
                 patternAt(names, 0), patternAt(names, 1), patternAt(names, 2),
+                maxPrice,
                 pageable);
     }
 

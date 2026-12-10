@@ -4,6 +4,7 @@ import com.eduardo.ecomerce.domain.category.Category;
 import com.eduardo.ecomerce.domain.category.CategoryRepository;
 import com.eduardo.ecomerce.domain.product.Brand;
 import com.eduardo.ecomerce.domain.product.Product;
+import com.eduardo.ecomerce.domain.product.ProductSort;
 import com.eduardo.ecomerce.domain.product.ProductRepository;
 import com.eduardo.ecomerce.domain.product.SearchTextNormalizer;
 import com.eduardo.ecomerce.domain.product.SeasonalCollection;
@@ -21,14 +22,13 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashSet;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -57,7 +57,7 @@ public class ProductService {
         return toOutput(product);
     }
 
-    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, SeasonalCollection collection, String nameQuery) {
+    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, SeasonalCollection collection, String nameQuery, BigDecimal maxPrice) {
         Set<UUID> categoryIds = categoryId == null ? null : resolveCategoryIdWithChildren(categoryId);
         List<String> brandValues = brand == null ? null : brand.getSpecificationValues();
         List<String> sizeValues = sizeRange == null ? null : sizeRange.getAcceptedSizes();
@@ -80,19 +80,12 @@ public class ProductService {
                 .map(token -> "%" + token + "%")
                 .toList();
 
+        BigDecimal priceLimit = (maxPrice == null || maxPrice.signum() <= 0) ? null : maxPrice;
+
         Page<Product> page = productRepository.search(
                 categoryIds, includeWithoutImage, brandValues, sizeValues, namePatterns, codeQuery,
-                includeOutOfStock, collection, withStableSort(pageable));
+                includeOutOfStock, collection, priceLimit, ProductSort.resolve(pageable));
         return PageResponse.from(page.map(this::toOutput));
-    }
-
-    // sem desempate único o Postgres devolve ordem diferente a cada página (DISTINCT + LIMIT/OFFSET),
-    // repetindo uns produtos e escondendo outros no "carregar mais"
-    private Pageable withStableSort(Pageable pageable) {
-        Sort base = pageable.getSort().isSorted()
-                ? pageable.getSort()
-                : Sort.by(Sort.Order.desc("createdAt"));
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), base.and(Sort.by(Sort.Order.asc("id"))));
     }
 
     public ProductOutput findByBlingProductId(Long blingProductId) {
