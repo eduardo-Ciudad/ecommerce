@@ -21,6 +21,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -133,5 +135,61 @@ class ProductVariantServiceTest {
         ProductVariantOutput output = productVariantService.update(variantId, input);
 
         assertThat(output.color()).isNull();
+    }
+
+    @Test
+    void createRefreshesMinPriceOfProduct() {
+        UUID productId = UUID.randomUUID();
+        Product product = new Product();
+        product.setId(productId);
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+
+        productVariantService.create(productId, new ProductVariantInput("P", null, new BigDecimal("29.90"), 10));
+
+        verify(productRepository).refreshMinPrice(productId);
+    }
+
+    @Test
+    void updateRefreshesMinPriceOfVariantProduct() {
+        UUID productId = UUID.randomUUID();
+        Product product = new Product();
+        product.setId(productId);
+        UUID variantId = UUID.randomUUID();
+        ProductVariant existing = new ProductVariant();
+        existing.setId(variantId);
+        existing.setProduct(product);
+        when(productVariantRepository.findById(variantId)).thenReturn(Optional.of(existing));
+
+        productVariantService.update(variantId, new ProductVariantInput("6", null, new BigDecimal("39.90"), 7));
+
+        verify(productRepository).refreshMinPrice(productId);
+    }
+
+    @Test
+    void deleteRefreshesMinPriceOfDeletedVariantProduct() {
+        UUID productId = UUID.randomUUID();
+        Product product = new Product();
+        product.setId(productId);
+        UUID variantId = UUID.randomUUID();
+        ProductVariant existing = new ProductVariant();
+        existing.setId(variantId);
+        existing.setProduct(product);
+        when(productVariantRepository.findById(variantId)).thenReturn(Optional.of(existing));
+
+        productVariantService.delete(variantId);
+
+        verify(productVariantRepository).deleteById(variantId);
+        verify(productRepository).refreshMinPrice(productId);
+    }
+
+    @Test
+    void deleteMissingVariantThrowsAndDoesNotRefresh() {
+        UUID variantId = UUID.randomUUID();
+        when(productVariantRepository.findById(variantId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> productVariantService.delete(variantId));
+
+        verify(productVariantRepository, never()).deleteById(any());
+        verify(productRepository, never()).refreshMinPrice(any());
     }
 }

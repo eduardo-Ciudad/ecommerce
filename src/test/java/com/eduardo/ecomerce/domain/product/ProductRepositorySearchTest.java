@@ -315,6 +315,46 @@ class ProductRepositorySearchTest {
                 .extracting(Product::getName).containsExactly("Body 59", "Body 49", "Body 39");
     }
 
+    @Test
+    void refreshAllMinPrices_gravaMenorPrecoPositivo() {
+        Product body = product("Body Precos", true);
+        pricedVariant(body, "PR-1", new BigDecimal("59.90"));
+        pricedVariant(body, "PR-2", new BigDecimal("39.90"));
+        pricedVariant(body, "PR-3", BigDecimal.ZERO);
+        flushAndClear();
+
+        productRepository.refreshAllMinPrices();
+        entityManager.clear();
+
+        assertThat(productRepository.findById(body.getId()).orElseThrow().getMinPrice()).isEqualByComparingTo("39.90");
+    }
+
+    @Test
+    void refreshAllMinPrices_produtoSemVarianteFicaNulo() {
+        Product semVariante = product("Sem Variante", new BigDecimal("10.00"));
+        flushAndClear();
+
+        productRepository.refreshAllMinPrices();
+        entityManager.clear();
+
+        assertThat(productRepository.findById(semVariante.getId()).orElseThrow().getMinPrice()).isNull();
+    }
+
+    @Test
+    void refreshMinPrice_atualizaSoOProdutoInformado() {
+        Product a = product("Produto A", true);
+        pricedVariant(a, "A-1", new BigDecimal("29.90"));
+        Product b = product("Produto B", true);
+        pricedVariant(b, "B-1", new BigDecimal("19.90"));
+        flushAndClear();
+
+        productRepository.refreshMinPrice(a.getId());
+        entityManager.clear();
+
+        assertThat(productRepository.findById(a.getId()).orElseThrow().getMinPrice()).isEqualByComparingTo("29.90");
+        assertThat(productRepository.findById(b.getId()).orElseThrow().getMinPrice()).isNull();
+    }
+
     private List<Product> natal(List<java.util.UUID> categoryIds) {
         return productRepository.search(categoryIds, true, null, null, null, null, false,
                 SeasonalCollection.NATAL, null, PageRequest.of(0, 20)).getContent();
@@ -374,6 +414,15 @@ class ProductRepositorySearchTest {
         variant.setGtin(gtin);
         variant.setPrice(new BigDecimal("49.90"));
         variant.setStock(stock);
+        entityManager.persist(variant);
+    }
+
+    private void pricedVariant(Product product, String sku, BigDecimal price) {
+        ProductVariant variant = new ProductVariant();
+        variant.setProduct(product);
+        variant.setSku(sku);
+        variant.setPrice(price);
+        variant.setStock(1);
         entityManager.persist(variant);
     }
 

@@ -115,6 +115,29 @@ class BlingServiceTest {
     }
 
     @Test
+    void syncProductsRefreshesMinPriceOfAllProducts() throws Exception {
+        validToken();
+        when(blingClient.listProducts("token", 1)).thenReturn(json("""
+                {"data":[]}
+                """));
+
+        service.syncProducts();
+
+        verify(productRepository).refreshAllMinPrices();
+    }
+
+    @Test
+    void syncProductsStillReturnsResultWhenMinPriceRefreshFails() throws Exception {
+        validToken();
+        when(blingClient.listProducts("token", 1)).thenReturn(json("""
+                {"data":[]}
+                """));
+        when(productRepository.refreshAllMinPrices()).thenThrow(new RuntimeException("falha no banco"));
+
+        assertThat(service.syncProducts()).isNotNull();
+    }
+
+    @Test
     void extractImagesSkipsEntriesWithMissingOrBlankLink() throws Exception {
         JsonNode missingLink = json("{" +
                 "\"data\":{\"midia\":{\"imagens\":{\"internas\":[{}]}}}}" );
@@ -417,6 +440,7 @@ class BlingServiceTest {
         verify(blingClient).getProductById("token", 700L);
         verify(blingClient, never()).listProducts(any(), anyInt());
         verify(productRepository, never()).deactivateMissingFromBling(any());
+        verify(productRepository).refreshMinPrice(PRODUCT_ID);
 
         ArgumentCaptor<ProductVariant> captor = ArgumentCaptor.forClass(ProductVariant.class);
         verify(productVariantRepository, times(2)).save(captor.capture());

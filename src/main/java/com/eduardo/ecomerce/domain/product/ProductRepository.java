@@ -30,6 +30,14 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("UPDATE Product p SET p.active = false WHERE p.blingProductId IS NOT NULL AND p.active = true AND p.blingProductId NOT IN :seenIds")
     int deactivateMissingFromBling(@Param("seenIds") Collection<Long> seenIds);
 
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.minPrice = (SELECT MIN(v.price) FROM ProductVariant v WHERE v.product = p AND v.price > 0)")
+    int refreshAllMinPrices();
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.minPrice = (SELECT MIN(v.price) FROM ProductVariant v WHERE v.product = p AND v.price > 0) WHERE p.id = :productId")
+    int refreshMinPrice(@Param("productId") UUID productId);
+
     @Query("""
     SELECT DISTINCT p FROM Product p
     WHERE p.active = true
