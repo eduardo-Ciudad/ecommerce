@@ -6,6 +6,7 @@ import com.eduardo.ecomerce.domain.product.Brand;
 import com.eduardo.ecomerce.domain.product.Product;
 import com.eduardo.ecomerce.domain.product.ProductRepository;
 import com.eduardo.ecomerce.domain.product.SearchTextNormalizer;
+import com.eduardo.ecomerce.domain.product.SeasonalCollection;
 import com.eduardo.ecomerce.domain.productimage.ProductImageRepository;
 import com.eduardo.ecomerce.domain.productspecification.ProductSpecificationRepository;
 import com.eduardo.ecomerce.domain.productvariant.SizeRange;
@@ -56,19 +57,32 @@ public class ProductService {
         return toOutput(product);
     }
 
-    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, String nameQuery) {
+    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, SeasonalCollection collection, String nameQuery) {
         Set<UUID> categoryIds = categoryId == null ? null : resolveCategoryIdWithChildren(categoryId);
         List<String> brandValues = brand == null ? null : brand.getSpecificationValues();
         List<String> sizeValues = sizeRange == null ? null : sizeRange.getAcceptedSizes();
         // q: cada palavra (sem acento, singular) precisa aparecer no nome/categoria, ou o termo inteiro é SKU/GTIN exato
         String codeQuery = (nameQuery == null || nameQuery.isBlank()) ? null : nameQuery.trim().toLowerCase();
-        List<String> namePatterns = codeQuery == null ? null : SearchTextNormalizer.tokens(nameQuery).stream()
+        List<String> tokens = codeQuery == null ? List.of() : SearchTextNormalizer.tokens(nameQuery);
+
+        // "natal" na busca ativa a coleção; as outras palavras (ex.: "pijama") continuam filtrando o nome
+        SeasonalCollection searchCollection = SeasonalCollection.fromTokens(tokens);
+        if (searchCollection != null) {
+            tokens = searchCollection.remainingTokens(tokens);
+            // a query só filtra texto quando codeQuery não é nulo; sem palavras restantes, só a coleção vale
+            codeQuery = tokens.isEmpty() ? null : String.join(" ", tokens);
+            if (collection == null) {
+                collection = searchCollection;
+            }
+        }
+
+        List<String> namePatterns = tokens.isEmpty() ? null : tokens.stream()
                 .map(token -> "%" + token + "%")
                 .toList();
 
         Page<Product> page = productRepository.search(
                 categoryIds, includeWithoutImage, brandValues, sizeValues, namePatterns, codeQuery,
-                includeOutOfStock, withStableSort(pageable));
+                includeOutOfStock, collection, withStableSort(pageable));
         return PageResponse.from(page.map(this::toOutput));
     }
 

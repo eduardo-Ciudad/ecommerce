@@ -57,6 +57,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
           SELECT 1 FROM ProductVariant pv3
           WHERE pv3.product = p AND pv3.stock > 0
       ))
+      AND (:collectionActive = false
+           OR EXISTS (
+               SELECT 1 FROM ProductVariant pv4
+               WHERE pv4.product = p
+                 AND (:includeOutOfStock = true OR pv4.stock > 0)
+                 AND ((:c1 IS NOT NULL AND LOWER(pv4.color) LIKE :c1)
+                      OR (:c2 IS NOT NULL AND LOWER(pv4.color) LIKE :c2)
+                      OR (:c3 IS NOT NULL AND LOWER(pv4.color) LIKE :c3))
+           )
+           OR (:n1 IS NOT NULL AND p.searchText LIKE :n1)
+           OR (:n2 IS NOT NULL AND p.searchText LIKE :n2)
+           OR (:n3 IS NOT NULL AND p.searchText LIKE :n3))
     """)
     Page<Product> searchByTokens(
             @Param("categoryIds") Collection<UUID> categoryIds,
@@ -70,12 +82,20 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             @Param("t5") String t5,
             @Param("codeQuery") String codeQuery,
             @Param("includeOutOfStock") boolean includeOutOfStock,
+            @Param("collectionActive") boolean collectionActive,
+            @Param("c1") String c1,
+            @Param("c2") String c2,
+            @Param("c3") String c3,
+            @Param("n1") String n1,
+            @Param("n2") String n2,
+            @Param("n3") String n3,
             Pageable pageable
     );
 
     /**
      * namePatterns: até 5 padrões "%palavra%" (já normalizados); cada um precisa bater no search_text.
      * codeQuery: termo inteiro em minúsculas, para SKU/GTIN exato. Ambos nulos = sem busca por texto.
+     * collection: coleção sazonal (cor da variante com estoque OU palavra no nome); null = sem filtro.
      */
     default Page<Product> search(
             Collection<UUID> categoryIds,
@@ -85,13 +105,20 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             List<String> namePatterns,
             String codeQuery,
             boolean includeOutOfStock,
+            SeasonalCollection collection,
             Pageable pageable
     ) {
         List<String> patterns = namePatterns == null ? List.of() : namePatterns;
+        List<String> colors = collection == null ? List.of() : collection.getColorPatterns();
+        List<String> names = collection == null ? List.of() : collection.getNamePatterns();
         return searchByTokens(categoryIds, includeWithoutImage, brandValues, sizeValues,
                 patternAt(patterns, 0), patternAt(patterns, 1), patternAt(patterns, 2),
                 patternAt(patterns, 3), patternAt(patterns, 4),
-                codeQuery, includeOutOfStock, pageable);
+                codeQuery, includeOutOfStock,
+                collection != null,
+                patternAt(colors, 0), patternAt(colors, 1), patternAt(colors, 2),
+                patternAt(names, 0), patternAt(names, 1), patternAt(names, 2),
+                pageable);
     }
 
     private static String patternAt(List<String> patterns, int index) {

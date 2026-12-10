@@ -198,7 +198,7 @@ class ProductRepositorySearchTest {
         int total = 0;
         for (int page = 0; page < 3; page++) {
             List<Product> content = productRepository
-                    .search(null, true, null, null, null, null, false, PageRequest.of(page, 10, stable))
+                    .search(null, true, null, null, null, null, false, null, PageRequest.of(page, 10, stable))
                     .getContent();
             total += content.size();
             content.forEach(p -> ids.add(p.getId()));
@@ -208,15 +208,84 @@ class ProductRepositorySearchTest {
         assertThat(ids).hasSize(25);
     }
 
+    @Test
+    void colecaoNatal_achaVarianteVermelhaComEstoqueEmQualquerGrafia() {
+        variant(product("Vestido Poá", true), "V-1", null, 2, "Vermelho");
+        variant(product("Blusa Listrada", true), "B-1", null, 1, "off white e vermelho");
+        variant(product("Saia Vinho", true), "S-1", null, 1, "vinho");
+        variant(product("Short Azul", true), "A-1", null, 5, "azul");
+        flushAndClear();
+
+        assertThat(natal(null)).extracting(Product::getName)
+                .containsExactlyInAnyOrder("Vestido Poá", "Blusa Listrada", "Saia Vinho");
+    }
+
+    @Test
+    void colecaoNatal_vermelhoEsgotadoNaoEntraMesmoComOutraCorEmEstoque() {
+        Product camiseta = product("Camiseta Básica", true);
+        variant(camiseta, "C-VERM", null, 0, "vermelha");
+        variant(camiseta, "C-AZUL", null, 3, "azul");
+        flushAndClear();
+
+        assertThat(natal(null)).isEmpty();
+    }
+
+    @Test
+    void colecaoNatal_achaPeloNomeMesmoSemVermelho() {
+        variant(product("Pijama Papai Noel", true), "P-1", null, 1, "azul");
+        variant(product("Body Natal Bebê", true), "N-1", null, 1, "branco");
+        flushAndClear();
+
+        assertThat(natal(null)).extracting(Product::getName)
+                .containsExactlyInAnyOrder("Pijama Papai Noel", "Body Natal Bebê");
+    }
+
+    @Test
+    void colecaoNatal_naoPegaMorenaNemSerena() {
+        variant(product("Vestido Morena Serena", true), "M-1", null, 1, "azul");
+        flushAndClear();
+
+        assertThat(natal(null)).isEmpty();
+    }
+
+    @Test
+    void colecaoNatal_respeitaCategoria() {
+        Category meninas = new Category();
+        meninas.setName("Meninas");
+        meninas = categoryRepository.saveAndFlush(meninas);
+        variant(product("Vestido Vermelho Menina", true, meninas), "VM-1", null, 1, "vermelho");
+        variant(product("Bermuda Vermelha Menino", true), "BM-1", null, 1, "vermelho");
+        flushAndClear();
+
+        assertThat(natal(List.of(meninas.getId()))).extracting(Product::getName)
+                .containsExactly("Vestido Vermelho Menina");
+    }
+
+    @Test
+    void colecaoNatal_combinaComNome() {
+        variant(product("Pijama Listrado", true), "PL-1", null, 1, "vermelho");
+        variant(product("Vestido Festa", true), "VF-1", null, 1, "vermelho");
+        flushAndClear();
+
+        List<Product> result = productRepository.search(null, true, null, null, List.of("%pijama%"), "pijama", false,
+                SeasonalCollection.NATAL, PageRequest.of(0, 20)).getContent();
+        assertThat(result).extracting(Product::getName).containsExactly("Pijama Listrado");
+    }
+
+    private List<Product> natal(List<java.util.UUID> categoryIds) {
+        return productRepository.search(categoryIds, true, null, null, null, null, false,
+                SeasonalCollection.NATAL, PageRequest.of(0, 20)).getContent();
+    }
+
     private List<Product> search(String q) {
         String code = q.trim().toLowerCase();
         List<String> patterns = SearchTextNormalizer.tokens(q).stream().map(t -> "%" + t + "%").toList();
-        return productRepository.search(null, true, null, null, patterns, code, true, PageRequest.of(0, 20))
+        return productRepository.search(null, true, null, null, patterns, code, true, null, PageRequest.of(0, 20))
                 .getContent();
     }
 
     private List<Product> storeListing(boolean includeOutOfStock) {
-        return productRepository.search(null, true, null, null, null, null, includeOutOfStock, PageRequest.of(0, 20))
+        return productRepository.search(null, true, null, null, null, null, includeOutOfStock, null, PageRequest.of(0, 20))
                 .getContent();
     }
 
@@ -237,7 +306,12 @@ class ProductRepositorySearchTest {
     }
 
     private void variant(Product product, String sku, String gtin, int stock) {
+        variant(product, sku, gtin, stock, null);
+    }
+
+    private void variant(Product product, String sku, String gtin, int stock, String color) {
         ProductVariant variant = new ProductVariant();
+        variant.setColor(color);
         variant.setProduct(product);
         variant.setSku(sku);
         variant.setGtin(gtin);

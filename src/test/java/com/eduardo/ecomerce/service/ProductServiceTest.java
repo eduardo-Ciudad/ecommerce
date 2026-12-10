@@ -5,6 +5,7 @@ import com.eduardo.ecomerce.domain.category.CategoryRepository;
 import com.eduardo.ecomerce.domain.product.Brand;
 import com.eduardo.ecomerce.domain.product.Product;
 import com.eduardo.ecomerce.domain.product.ProductRepository;
+import com.eduardo.ecomerce.domain.product.SeasonalCollection;
 import com.eduardo.ecomerce.domain.productimage.ProductImageRepository;
 import com.eduardo.ecomerce.domain.productspecification.ProductSpecificationRepository;
 import com.eduardo.ecomerce.domain.productvariant.ProductVariant;
@@ -159,12 +160,12 @@ class ProductServiceTest {
     @DisplayName("findAllActive sem filtros deve chamar search com categoryIds, marca, tamanho e nome nulos")
     void findAllActiveWithoutFiltersCallsSearchWithNullFilters() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, null, null);
+        productService.findAllActive(pageable, false, false, null, null, null, null, null);
 
-        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
@@ -173,13 +174,13 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 20);
         when(categoryRepository.findByParentId(categoryId)).thenReturn(List.of());
-        when(productRepository.search(any(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class)))
+        when(productRepository.search(any(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, categoryId, null, null, null);
+        productService.findAllActive(pageable, false, false, categoryId, null, null, null, null);
 
         ArgumentCaptor<Collection<UUID>> captor = ArgumentCaptor.forClass(Collection.class);
-        verify(productRepository).search(captor.capture(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class));
+        verify(productRepository).search(captor.capture(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class));
         assertThat(captor.getValue()).containsExactly(categoryId);
     }
 
@@ -187,84 +188,84 @@ class ProductServiceTest {
     @DisplayName("findAllActive com marca deve repassar as grafias aceitas daquela marca para search")
     void findAllActiveWithBrandPassesSpecificationValuesToSearch() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, Brand.FAKINI, null, null);
+        productService.findAllActive(pageable, false, false, null, Brand.FAKINI, null, null, null);
 
-        verify(productRepository).search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive com faixa de tamanho deve repassar os tamanhos aceitos para search")
     void findAllActiveWithSizeRangePassesAcceptedSizesToSearch() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, null);
+        productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, null, null);
 
-        verify(productRepository).search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive com nome em branco deve repassar null para search, não string vazia")
     void findAllActiveWithBlankNameQueryPassesNullToSearch() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, null, "   ");
+        productService.findAllActive(pageable, false, false, null, null, null, null, "   ");
 
-        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive com q repassa o padrão de nome e o código exato (SKU/GTIN) normalizados")
     void findAllActiveWithQueryPassesNamePatternAndCodeQuery() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, true, false, null, null, null, "  SKU-1 ");
+        productService.findAllActive(pageable, true, false, null, null, null, null, "  SKU-1 ");
 
-        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive com código de barras repassa o GTIN como código exato")
     void findAllActiveWithGtinPassesCodeQuery() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), any(Pageable.class)))
+        when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, true, false, null, null, null, "7891234567895");
+        productService.findAllActive(pageable, true, false, null, null, null, null, "7891234567895");
 
-        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive com q quebra em palavras normalizadas e mantém o termo inteiro como código")
     void findAllActiveWithQuerySplitsIntoNormalizedTokens() {
-        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(Pageable.class)))
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, "Salopete Bebês de Poá");
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "Salopete Bebês de Poá");
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(),
-                eq(List.of("%salopete%", "%bebe%", "%poa%")), eq("salopete bebês de poá"), eq(false), any(Pageable.class));
+                eq(List.of("%salopete%", "%bebe%", "%poa%")), eq("salopete bebês de poá"), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("findAllActive sem ordenação aplica createdAt DESC e desempate por id ASC")
     void findAllActiveWithoutSortAppliesCreatedAtDescAndIdAsc() {
-        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(Pageable.class)))
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(2, 20), false, false, null, null, null, null);
+        productService.findAllActive(PageRequest.of(2, 20), false, false, null, null, null, null, null);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), captor.capture());
+        verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), captor.capture());
         Pageable used = captor.getValue();
         assertThat(used.getPageNumber()).isEqualTo(2);
         assertThat(used.getPageSize()).isEqualTo(20);
@@ -274,25 +275,85 @@ class ProductServiceTest {
     @Test
     @DisplayName("findAllActive com ordenação do cliente mantém a dele e acrescenta id ASC no fim")
     void findAllActiveWithClientSortKeepsItAndAppendsId() {
-        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(Pageable.class)))
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"))), false, false, null, null, null, null);
+        productService.findAllActive(PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"))), false, false, null, null, null, null, null);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), captor.capture());
+        verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), captor.capture());
         assertThat(captor.getValue().getSort()).containsExactly(Sort.Order.asc("name"), Sort.Order.asc("id"));
     }
 
     @Test
     @DisplayName("findAllActive repassa includeOutOfStock para search (admin enxerga esgotados)")
     void findAllActivePassesIncludeOutOfStockToSearch() {
-        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(Pageable.class)))
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), true, true, null, null, null, null);
+        productService.findAllActive(PageRequest.of(0, 20), true, true, null, null, null, null, null);
 
-        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), isNull(), isNull(), eq(true), any(Pageable.class));
+        verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), isNull(), isNull(), eq(true), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com coleção Natal repassa a coleção e não filtra por texto")
+    void findAllActiveWithCollectionPassesItWithoutText() {
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, SeasonalCollection.NATAL, null);
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
+                eq(SeasonalCollection.NATAL), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com q=natal ativa a coleção sem exigir 'natal' no nome nem código")
+    void findAllActiveWithNatalQueryActivatesCollection() {
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, " Natal ");
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
+                eq(SeasonalCollection.NATAL), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com q=roupa de natal descarta palavras de enchimento")
+    void findAllActiveWithFillerWordsKeepsOnlyCollection() {
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "roupa de natal");
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
+                eq(SeasonalCollection.NATAL), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com q=pijama de natal combina a coleção com o nome restante")
+    void findAllActiveWithNatalAndOtherWordCombinesCollectionAndName() {
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "Pijama de Natal");
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), eq(List.of("%pijama%")), eq("pijama"), eq(false),
+                eq(SeasonalCollection.NATAL), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com termo comum não ativa coleção")
+    void findAllActiveWithRegularQueryKeepsCollectionNull() {
+        when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "vestido");
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), eq(List.of("%vestido%")), eq("vestido"), eq(false),
+                isNull(), any(Pageable.class));
     }
 
     @Test
