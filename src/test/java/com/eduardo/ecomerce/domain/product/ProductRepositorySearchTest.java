@@ -198,7 +198,7 @@ class ProductRepositorySearchTest {
         int total = 0;
         for (int page = 0; page < 3; page++) {
             List<Product> content = productRepository
-                    .search(null, true, null, null, null, null, false, null, PageRequest.of(page, 10, stable))
+                    .search(null, true, null, null, null, null, false, null, null, PageRequest.of(page, 10, stable))
                     .getContent();
             total += content.size();
             content.forEach(p -> ids.add(p.getId()));
@@ -268,24 +268,107 @@ class ProductRepositorySearchTest {
         flushAndClear();
 
         List<Product> result = productRepository.search(null, true, null, null, List.of("%pijama%"), "pijama", false,
-                SeasonalCollection.NATAL, PageRequest.of(0, 20)).getContent();
+                SeasonalCollection.NATAL, null, PageRequest.of(0, 20)).getContent();
         assertThat(result).extracting(Product::getName).containsExactly("Pijama Listrado");
+    }
+
+    @Test
+    void precoMaximo_trazSoProdutosAteOLimite() {
+        variant(product("Body 39", new BigDecimal("39.90")), "P-39", null);
+        variant(product("Body 49", new BigDecimal("49.00")), "P-49", null);
+        variant(product("Body 59", new BigDecimal("59.90")), "P-59", null);
+        flushAndClear();
+
+        assertThat(byPrice(new BigDecimal("49.00"), Sort.by("minPrice")))
+                .extracting(Product::getName).containsExactly("Body 39", "Body 49");
+    }
+
+    @Test
+    void precoMaximoNulo_naoFiltra() {
+        variant(product("Body 39", new BigDecimal("39.90")), "P-39", null);
+        variant(product("Body 49", new BigDecimal("49.00")), "P-49", null);
+        variant(product("Body 59", new BigDecimal("59.90")), "P-59", null);
+        flushAndClear();
+
+        assertThat(byPrice(null, Sort.by("minPrice"))).hasSize(3);
+    }
+
+    @Test
+    void ordenacaoPorMinPrice_crescente() {
+        variant(product("Body 59", new BigDecimal("59.90")), "P-59", null);
+        variant(product("Body 39", new BigDecimal("39.90")), "P-39", null);
+        variant(product("Body 49", new BigDecimal("49.00")), "P-49", null);
+        flushAndClear();
+
+        assertThat(byPrice(null, Sort.by(Sort.Order.asc("minPrice"), Sort.Order.asc("id"))))
+                .extracting(Product::getName).containsExactly("Body 39", "Body 49", "Body 59");
+    }
+
+    @Test
+    void ordenacaoPorMinPrice_decrescente() {
+        variant(product("Body 39", new BigDecimal("39.90")), "P-39", null);
+        variant(product("Body 59", new BigDecimal("59.90")), "P-59", null);
+        variant(product("Body 49", new BigDecimal("49.00")), "P-49", null);
+        flushAndClear();
+
+        assertThat(byPrice(null, Sort.by(Sort.Order.desc("minPrice"), Sort.Order.asc("id"))))
+                .extracting(Product::getName).containsExactly("Body 59", "Body 49", "Body 39");
+    }
+
+    @Test
+    void refreshAllMinPrices_gravaMenorPrecoPositivo() {
+        Product body = product("Body Precos", true);
+        pricedVariant(body, "PR-1", new BigDecimal("59.90"));
+        pricedVariant(body, "PR-2", new BigDecimal("39.90"));
+        pricedVariant(body, "PR-3", BigDecimal.ZERO);
+        flushAndClear();
+
+        productRepository.refreshAllMinPrices();
+        entityManager.clear();
+
+        assertThat(productRepository.findById(body.getId()).orElseThrow().getMinPrice()).isEqualByComparingTo("39.90");
+    }
+
+    @Test
+    void refreshAllMinPrices_produtoSemVarianteFicaNulo() {
+        Product semVariante = product("Sem Variante", new BigDecimal("10.00"));
+        flushAndClear();
+
+        productRepository.refreshAllMinPrices();
+        entityManager.clear();
+
+        assertThat(productRepository.findById(semVariante.getId()).orElseThrow().getMinPrice()).isNull();
+    }
+
+    @Test
+    void refreshMinPrice_atualizaSoOProdutoInformado() {
+        Product a = product("Produto A", true);
+        pricedVariant(a, "A-1", new BigDecimal("29.90"));
+        Product b = product("Produto B", true);
+        pricedVariant(b, "B-1", new BigDecimal("19.90"));
+        flushAndClear();
+
+        productRepository.refreshMinPrice(a.getId());
+        entityManager.clear();
+
+        assertThat(productRepository.findById(a.getId()).orElseThrow().getMinPrice()).isEqualByComparingTo("29.90");
+        assertThat(productRepository.findById(b.getId()).orElseThrow().getMinPrice()).isNull();
     }
 
     private List<Product> natal(List<java.util.UUID> categoryIds) {
         return productRepository.search(categoryIds, true, null, null, null, null, false,
-                SeasonalCollection.NATAL, PageRequest.of(0, 20)).getContent();
+                SeasonalCollection.NATAL, null, PageRequest.of(0, 20)).getContent();
     }
 
     private List<Product> search(String q) {
         String code = q.trim().toLowerCase();
         List<String> patterns = SearchTextNormalizer.tokens(q).stream().map(t -> "%" + t + "%").toList();
-        return productRepository.search(null, true, null, null, patterns, code, true, null, PageRequest.of(0, 20))
+        return productRepository.search(null, true, null, null, patterns, code, true, null, null, PageRequest.of(0, 20))
                 .getContent();
     }
 
     private List<Product> storeListing(boolean includeOutOfStock) {
-        return productRepository.search(null, true, null, null, null, null, includeOutOfStock, null, PageRequest.of(0, 20))
+        return productRepository.search(null, true, null, null, null, null, includeOutOfStock, null, null, PageRequest.of(0, 20))
                 .getContent();
     }
 
@@ -294,11 +377,25 @@ class ProductRepositorySearchTest {
     }
 
     private Product product(String name, boolean active, Category productCategory) {
+        return product(name, active, productCategory, null);
+    }
+
+    private Product product(String name, BigDecimal minPrice) {
+        return product(name, true, category, minPrice);
+    }
+
+    private Product product(String name, boolean active, Category productCategory, BigDecimal minPrice) {
         Product product = new Product();
         product.setName(name);
         product.setCategory(productCategory);
         product.setActive(active);
+        product.setMinPrice(minPrice);
         return productRepository.saveAndFlush(product);
+    }
+
+    private List<Product> byPrice(BigDecimal maxPrice, Sort sort) {
+        return productRepository.search(null, true, null, null, null, null, false, null, maxPrice,
+                PageRequest.of(0, 20, sort)).getContent();
     }
 
     private void variant(Product product, String sku, String gtin) {
@@ -317,6 +414,15 @@ class ProductRepositorySearchTest {
         variant.setGtin(gtin);
         variant.setPrice(new BigDecimal("49.90"));
         variant.setStock(stock);
+        entityManager.persist(variant);
+    }
+
+    private void pricedVariant(Product product, String sku, BigDecimal price) {
+        ProductVariant variant = new ProductVariant();
+        variant.setProduct(product);
+        variant.setSku(sku);
+        variant.setPrice(price);
+        variant.setStock(1);
         entityManager.persist(variant);
     }
 

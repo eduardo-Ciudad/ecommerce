@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,7 +56,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @Operation(summary = "Listar produtos ativos", description = "Retorna a lista paginada de produtos ativos cadastrados, com filtros opcionais de categoria, marca, faixa de tamanho e coleção sazonal (ex.: collection=natal)")
+    @Operation(summary = "Listar produtos ativos", description = "Retorna a lista paginada de produtos ativos cadastrados, com filtros opcionais de categoria, marca, faixa de tamanho, coleção sazonal (ex.: collection=natal) e preço máximo (maxPrice)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Página retornada com sucesso")
     })
@@ -67,8 +68,9 @@ public class ProductController {
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String sizeRange,
             @RequestParam(required = false) String collection,
-            @RequestParam(required = false) String q) {
-        return ResponseEntity.ok(productService.findAllActive(pageable, includeWithoutImage, includeOutOfStock, categoryId, Brand.fromParam(brand), SizeRange.fromParam(sizeRange), SeasonalCollection.fromParam(collection), q));
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) BigDecimal maxPrice) {
+        return ResponseEntity.ok(productService.findAllActive(pageable, includeWithoutImage, includeOutOfStock, categoryId, Brand.fromParam(brand), SizeRange.fromParam(sizeRange), SeasonalCollection.fromParam(collection), q, maxPrice));
     }
 
     @GetMapping("/{id}")

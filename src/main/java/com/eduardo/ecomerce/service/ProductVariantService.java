@@ -33,6 +33,7 @@ public class ProductVariantService {
         variant.setPrice(input.price());
         variant.setStock(input.stock());
         productVariantRepository.save(variant);
+        refreshMinPriceOf(product);
         log.info("Variante criada — produtoId: {}, tamanho: {}", productId, input.size());
         return toOutput(variant);
     }
@@ -48,17 +49,25 @@ public class ProductVariantService {
         variant.setPrice(input.price());
         variant.setStock(input.stock());
         productVariantRepository.save(variant);
+        refreshMinPriceOf(variant.getProduct());
         log.info("Variante atualizada — id: {}", id);
         return toOutput(variant);
     }
 
     @Transactional
     public void delete(UUID id) {
-        if (!productVariantRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Variante não encontrada");
-        }
+        ProductVariant variant = productVariantRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Variante não encontrada"));
+        Product product = variant.getProduct();
         productVariantRepository.deleteById(id);
+        refreshMinPriceOf(product);
         log.info("Variante removida — id: {}", id);
+    }
+
+    private void refreshMinPriceOf(Product product) {
+        if (product != null && product.getId() != null) {
+            productRepository.refreshMinPrice(product.getId());
+        }
     }
 
     private String normalizeColor(String color) {

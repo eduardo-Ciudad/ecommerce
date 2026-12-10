@@ -348,6 +348,8 @@ public class BlingService {
             listener.onDeactivated(deactivated);
         }
 
+        refreshAllMinPrices();
+
         SyncProductsResult result = new SyncProductsResult(
                 classified.parentNames().size(),
                 variantsSynced,
@@ -395,6 +397,7 @@ public class BlingService {
                     data.path("formato").asText("")
             );
             boolean synced = upsertProductSimples(tokenRef, item);
+            refreshMinPrice(productId);
             return new ProductResyncResult(productId, item.nome(), synced ? 1 : 0, synced ? 0 : 1, 0, 0);
         }
 
@@ -446,7 +449,26 @@ public class BlingService {
             log.info("{} variante(s) do produto {} com estoque zerado por não virem mais do Bling", variantsZeroed, productId);
         }
 
+        refreshMinPrice(productId);
         return new ProductResyncResult(productId, parentNome, synced, skipped, failed, variantsZeroed);
+    }
+
+    // falha aqui não desfaz o sync: o min_price se corrige no próximo sync
+    private void refreshAllMinPrices() {
+        try {
+            Integer updated = transactionTemplate.execute(status -> productRepository.refreshAllMinPrices());
+            log.info("Preço mínimo recalculado para {} produto(s)", updated);
+        } catch (Exception e) {
+            log.error("Falha ao recalcular o preço mínimo dos produtos após o sync", e);
+        }
+    }
+
+    private void refreshMinPrice(UUID productId) {
+        try {
+            transactionTemplate.execute(status -> productRepository.refreshMinPrice(productId));
+        } catch (Exception e) {
+            log.error("Falha ao recalcular o preço mínimo do produto {}", productId, e);
+        }
     }
 
     private JsonNode fetchProductDetailOrNotFound(AtomicReference<String> tokenRef, Long blingProductId) {
