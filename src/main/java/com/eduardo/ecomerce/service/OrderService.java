@@ -22,6 +22,8 @@ import com.eduardo.ecomerce.dto.input.order.CreateLocalSaleInput;
 import com.eduardo.ecomerce.dto.input.order.CreateOrderInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.order.BlingSyncInfo;
+import com.eduardo.ecomerce.dto.output.order.CustomerContactInfo;
+import com.eduardo.ecomerce.dto.output.order.PaymentDetailsInfo;
 import com.eduardo.ecomerce.dto.output.order.OrderOutput;
 import com.eduardo.ecomerce.dto.output.orderitem.OrderItemOutput;
 import com.eduardo.ecomerce.dto.output.shipping.ShippingOutput;
@@ -437,14 +439,31 @@ public class OrderService {
                 order.getBlingSyncError(),
                 order.getBlingSyncedAt()
         );
-        return toOutput(order, bling);
+        return toOutput(order, bling, toCustomerContact(order), toPaymentDetails(order));
+    }
+
+    /** Na venda no balcão o user do pedido é o próprio admin: o e-mail dele não é do cliente. */
+    private CustomerContactInfo toCustomerContact(Order order) {
+        String email = order.getChannel() == OrderChannel.LOCAL || order.getUser() == null
+                ? null
+                : order.getUser().getEmail();
+        return new CustomerContactInfo(email, order.getCustomerPhone(), order.getCustomerDocument());
+    }
+
+    /** Provedor só existe depois que o pagamento começou; o default da entidade (MERCADO_PAGO) não conta. */
+    private PaymentDetailsInfo toPaymentDetails(Order order) {
+        PaymentProvider provider = order.getChannel() == OrderChannel.LOCAL || order.getPaymentStatus() == null
+                ? null
+                : order.getPaymentProvider();
+        return new PaymentDetailsInfo(provider, order.getPaymentInstallments());
     }
 
     private OrderOutput toOutput(Order order) {
-        return toOutput(order, null);
+        return toOutput(order, null, null, null);
     }
 
-    private OrderOutput toOutput(Order order, BlingSyncInfo bling) {
+    private OrderOutput toOutput(Order order, BlingSyncInfo bling,
+                                 CustomerContactInfo customer, PaymentDetailsInfo payment) {
         List<OrderItemOutput> items = order.getItems().stream()
                 .map(this::toItemOutput)
                 .toList();
@@ -475,7 +494,9 @@ public class OrderService {
                 bling,
                 order.getChannel(),
                 order.getCustomerName(),
-                order.getPaymentMethod()
+                order.getPaymentMethod(),
+                customer,
+                payment
         );
     }
 

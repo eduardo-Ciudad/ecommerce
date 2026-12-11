@@ -37,5 +37,7 @@ public record OrderOutput(
         BlingSyncInfo bling, // null fora das rotas de admin
         OrderChannel channel,
         String customerName,
-        String paymentMethod
+        String paymentMethod,
+        CustomerContactInfo customer, // null fora das rotas de admin
+        PaymentDetailsInfo payment // null fora das rotas de admin
 ) { }

@@ -57,7 +57,8 @@ class EmailServiceTest {
                 List.of(item), LocalDateTime.now(),
                 null, BigDecimal.ZERO,
                 false, null, null,
-                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null
+                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null,
+                null, null
         );
     }
 
@@ -96,7 +97,8 @@ class EmailServiceTest {
                 List.of(coloredItem), LocalDateTime.now(),
                 null, BigDecimal.ZERO,
                 false, null, null,
-                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null
+                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null,
+                null, null
         );
         ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
 
@@ -121,7 +123,8 @@ class EmailServiceTest {
                 List.of(codedItem), LocalDateTime.now(),
                 null, BigDecimal.ZERO,
                 false, null, null,
-                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null
+                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null,
+                null, null
         );
         ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
 

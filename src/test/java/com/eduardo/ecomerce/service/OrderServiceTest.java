@@ -10,6 +10,8 @@ import com.eduardo.ecomerce.domain.coupon.Coupon;
 import com.eduardo.ecomerce.domain.order.Order;
 import com.eduardo.ecomerce.domain.order.OrderRepository;
 import com.eduardo.ecomerce.domain.order.OrderStatus;
+import com.eduardo.ecomerce.domain.order.OrderChannel;
+import com.eduardo.ecomerce.domain.order.PaymentProvider;
 import com.eduardo.ecomerce.domain.orderitem.OrderItem;
 import com.eduardo.ecomerce.dto.output.orderitem.OrderItemOutput;
 import com.eduardo.ecomerce.domain.product.Product;
@@ -411,6 +413,81 @@ class OrderServiceTest {
         OrderOutput output = orderService.findByUserId(user.getId(), pageable).content().get(0);
 
         assertThat(output.bling()).isNull();
+        assertThat(output.customer()).isNull();
+        assertThat(output.payment()).isNull();
+    }
+
+    @Test
+    void findAll_admin_trazContatoDoCliente() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("cliente@example.com");
+        Order order = orderFor(user);
+        order.setChannel(OrderChannel.SITE);
+        order.setCustomerPhone("17996247172");
+        order.setCustomerDocument("12345678909");
+        PageRequest pageable = PageRequest.of(0, 20);
+        when(orderRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        OrderOutput output = orderService.findAll(pageable).content().get(0);
+
+        assertThat(output.customer()).isNotNull();
+        assertThat(output.customer().email()).isEqualTo("cliente@example.com");
+        assertThat(output.customer().phone()).isEqualTo("17996247172");
+        assertThat(output.customer().document()).isEqualTo("12345678909");
+    }
+
+    @Test
+    void findAll_admin_vendaLocal_naoExpoeEmailDoAdmin() {
+        User admin = new User();
+        admin.setId(UUID.randomUUID());
+        admin.setEmail("admin@gabikids.com");
+        Order order = orderFor(admin);
+        order.setChannel(OrderChannel.LOCAL);
+        order.setCustomerPhone("17999990000");
+        PageRequest pageable = PageRequest.of(0, 20);
+        when(orderRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        OrderOutput output = orderService.findAll(pageable).content().get(0);
+
+        assertThat(output.customer().email()).isNull();
+        assertThat(output.customer().phone()).isEqualTo("17999990000");
+        assertThat(output.payment().provider()).isNull();
+    }
+
+    @Test
+    void findAll_admin_trazProvedorEParcelas() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        Order order = orderFor(user);
+        order.setChannel(OrderChannel.SITE);
+        order.setPaymentProvider(PaymentProvider.INFINITEPAY);
+        order.setPaymentStatus("approved");
+        order.setPaymentInstallments(3);
+        PageRequest pageable = PageRequest.of(0, 20);
+        when(orderRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        OrderOutput output = orderService.findAll(pageable).content().get(0);
+
+        assertThat(output.payment()).isNotNull();
+        assertThat(output.payment().provider()).isEqualTo(PaymentProvider.INFINITEPAY);
+        assertThat(output.payment().installments()).isEqualTo(3);
+    }
+
+    @Test
+    void findAll_admin_pagamentoNaoIniciado_semProvedor() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        Order order = orderFor(user);
+        order.setChannel(OrderChannel.SITE);
+        order.setPaymentStatus(null);
+        PageRequest pageable = PageRequest.of(0, 20);
+        when(orderRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        OrderOutput output = orderService.findAll(pageable).content().get(0);
+
+        assertThat(output.payment().provider()).isNull();
+        assertThat(output.payment().installments()).isNull();
     }
 
     @Test

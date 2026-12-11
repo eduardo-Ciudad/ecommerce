@@ -181,7 +181,8 @@ class SecurityConfigAuthorizationTest {
                 List.of(), java.time.LocalDateTime.now(),
                 null, java.math.BigDecimal.ZERO,
                 false, null, null,
-                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null
+                com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null,
+                null, null
         );
     }
 
