@@ -68,7 +68,7 @@ services:
       BLING_ORDERS_LOCAL_PAYMENT_LINK_ID: ${BLING_ORDERS_LOCAL_PAYMENT_LINK_ID:-}
       BLING_ORDERS_LOCAL_STORE_CREDIT_ID: ${BLING_ORDERS_LOCAL_STORE_CREDIT_ID:-}
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
 
 volumes:
   postgres_data:
