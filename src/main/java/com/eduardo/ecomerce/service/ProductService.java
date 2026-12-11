@@ -10,7 +10,9 @@ import com.eduardo.ecomerce.domain.product.SearchTextNormalizer;
 import com.eduardo.ecomerce.domain.product.SeasonalCollection;
 import com.eduardo.ecomerce.domain.productimage.ProductImageRepository;
 import com.eduardo.ecomerce.domain.productspecification.ProductSpecificationRepository;
+import com.eduardo.ecomerce.domain.productvariant.ProductVariantRepository;
 import com.eduardo.ecomerce.domain.productvariant.SizeRange;
+import com.eduardo.ecomerce.domain.productvariant.SizeSorter;
 import com.eduardo.ecomerce.dto.input.product.ProductInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.product.ProductOutput;
@@ -30,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.HashSet;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -43,6 +46,9 @@ public class ProductService {
     private final StorageService storageService;
     private final ProductImageRepository productImageRepository;
     private final ProductSpecificationRepository productSpecificationRepository;
+    private final ProductVariantRepository productVariantRepository;
+
+    private static final int MAX_SIZE_FILTERS = 20;
 
     @Transactional
     public ProductOutput create(ProductInput input) {
@@ -57,10 +63,13 @@ public class ProductService {
         return toOutput(product);
     }
 
-    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, SeasonalCollection collection, String nameQuery, BigDecimal maxPrice) {
+    public PageResponse<ProductOutput> findAllActive(Pageable pageable, boolean includeWithoutImage, boolean includeOutOfStock, UUID categoryId, Brand brand, SizeRange sizeRange, List<String> sizes, SeasonalCollection collection, String nameQuery, BigDecimal maxPrice) {
         Set<UUID> categoryIds = categoryId == null ? null : resolveCategoryIdWithChildren(categoryId);
         List<String> brandValues = brand == null ? null : brand.getSpecificationValues();
-        List<String> sizeValues = sizeRange == null ? null : sizeRange.getAcceptedSizes();
+        List<String> sizeValues = resolveSizeValues(sizeRange, sizes);
+        if (sizeValues != null && sizeValues.isEmpty()) {
+            return PageResponse.from(Page.<ProductOutput>empty(pageable));
+        }
         // q: cada palavra (sem acento, singular) precisa aparecer no nome/categoria, ou o termo inteiro é SKU/GTIN exato
         String codeQuery = (nameQuery == null || nameQuery.isBlank()) ? null : nameQuery.trim().toLowerCase();
         List<String> tokens = codeQuery == null ? List.of() : SearchTextNormalizer.tokens(nameQuery);
@@ -86,6 +95,30 @@ public class ProductService {
                 categoryIds, includeWithoutImage, brandValues, sizeValues, namePatterns, codeQuery,
                 includeOutOfStock, collection, priceLimit, ProductSort.resolve(pageable));
         return PageResponse.from(page.map(this::toOutput));
+    }
+
+    public List<String> findAvailableSizes() {
+        return SizeSorter.sort(productVariantRepository.findAvailableSizes());
+    }
+
+    /** null = sem filtro de tamanho; lista vazia = faixa e tamanhos escolhidos sem nenhum em comum. */
+    private static List<String> resolveSizeValues(SizeRange sizeRange, List<String> sizes) {
+        List<String> chosen = sizes == null ? List.of() : sizes.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(size -> !size.isEmpty())
+                .distinct()
+                .limit(MAX_SIZE_FILTERS)
+                .toList();
+        if (sizeRange == null) {
+            return chosen.isEmpty() ? null : chosen;
+        }
+        if (chosen.isEmpty()) {
+            return sizeRange.getAcceptedSizes();
+        }
+        return chosen.stream()
+                .filter(sizeRange.getAcceptedSizes()::contains)
+                .toList();
     }
 
     public ProductOutput findByBlingProductId(Long blingProductId) {

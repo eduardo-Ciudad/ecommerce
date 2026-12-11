@@ -15,6 +15,15 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     Optional<ProductVariant> findByBlingVariationId(Long blingVariationId);
     Optional<ProductVariant> findBySku(String sku);
 
+    @Query("""
+            SELECT DISTINCT v.size FROM ProductVariant v
+            WHERE v.product.active = true
+              AND v.stock > 0
+              AND v.size IS NOT NULL AND v.size <> ''
+              AND v.product.imageUrl IS NOT NULL AND v.product.imageUrl <> ''
+            """)
+    List<String> findAvailableSizes();
+
     @Modifying
     @Query("""
             UPDATE ProductVariant v SET v.stock = 0

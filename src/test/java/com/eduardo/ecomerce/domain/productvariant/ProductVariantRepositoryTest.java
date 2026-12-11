@@ -72,6 +72,42 @@ class ProductVariantRepositoryTest {
         assertThat(productRepository.countByActive(false)).isEqualTo(1);
     }
 
+    @Test
+    void findAvailableSizes_soTamanhosComEstoqueDeProdutoAtivoComImagem() {
+        Product visivel = product(true);
+        sizedVariant(visivel, "4", 2);
+        sizedVariant(visivel, "6", 0);
+        sizedVariant(visivel, "", 5);
+        sizedVariant(visivel, null, 5);
+        Product inativo = product(false);
+        sizedVariant(inativo, "8", 3);
+        Product semImagem = product(true, null);
+        sizedVariant(semImagem, "10", 3);
+        variantRepository.flush();
+
+        assertThat(variantRepository.findAvailableSizes()).containsExactly("4");
+    }
+
+    @Test
+    void findAvailableSizes_naoRepeteTamanho() {
+        Product primeiro = product(true);
+        Product segundo = product(true);
+        sizedVariant(primeiro, "4", 1);
+        sizedVariant(segundo, "4", 1);
+        variantRepository.flush();
+
+        assertThat(variantRepository.findAvailableSizes()).containsExactly("4");
+    }
+
+    private void sizedVariant(Product product, String size, int stock) {
+        ProductVariant variant = new ProductVariant();
+        variant.setProduct(product);
+        variant.setSize(size);
+        variant.setPrice(new BigDecimal("49.90"));
+        variant.setStock(stock);
+        variantRepository.save(variant);
+    }
+
     private Product product(boolean active) {
         return product(active, "https://img/p.jpg");
     }

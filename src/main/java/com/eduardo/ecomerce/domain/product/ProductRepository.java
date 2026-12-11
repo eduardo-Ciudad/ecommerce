@@ -50,6 +50,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
       AND (:sizeValues IS NULL OR EXISTS (
           SELECT 1 FROM ProductVariant pv
           WHERE pv.product = p AND pv.size IN :sizeValues
+            AND (:includeOutOfStock = true OR pv.stock > 0)
       ))
       AND (:codeQuery IS NULL
            OR ((:t1 IS NULL OR p.searchText LIKE :t1)

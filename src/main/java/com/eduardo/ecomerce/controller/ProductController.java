@@ -56,7 +56,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @Operation(summary = "Listar produtos ativos", description = "Retorna a lista paginada de produtos ativos cadastrados, com filtros opcionais de categoria, marca, faixa de tamanho, coleção sazonal (ex.: collection=natal) e preço máximo (maxPrice)")
+    @Operation(summary = "Listar produtos ativos", description = "Retorna a lista paginada de produtos ativos cadastrados, com filtros opcionais de categoria, marca, faixa de tamanho, tamanhos específicos (sizes=4&sizes=6), coleção sazonal (ex.: collection=natal) e preço máximo (maxPrice)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Página retornada com sucesso")
     })
@@ -67,10 +67,20 @@ public class ProductController {
             @RequestParam(required = false) UUID categoryId,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String sizeRange,
+            @RequestParam(required = false) List<String> sizes,
             @RequestParam(required = false) String collection,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) BigDecimal maxPrice) {
-        return ResponseEntity.ok(productService.findAllActive(pageable, includeWithoutImage, includeOutOfStock, categoryId, Brand.fromParam(brand), SizeRange.fromParam(sizeRange), SeasonalCollection.fromParam(collection), q, maxPrice));
+        return ResponseEntity.ok(productService.findAllActive(pageable, includeWithoutImage, includeOutOfStock, categoryId, Brand.fromParam(brand), SizeRange.fromParam(sizeRange), sizes, SeasonalCollection.fromParam(collection), q, maxPrice));
+    }
+
+    @GetMapping("/sizes")
+    @Operation(summary = "Listar tamanhos disponíveis", description = "Retorna os tamanhos que têm estoque em produtos visíveis na loja, na ordem da grade (bebê, números, letras)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Lista retornada com sucesso")
+    })
+    public ResponseEntity<List<String>> findAvailableSizes() {
+        return ResponseEntity.ok(productService.findAvailableSizes());
     }
 
     @GetMapping("/{id}")

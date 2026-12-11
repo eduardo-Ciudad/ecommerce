@@ -10,7 +10,9 @@ import com.eduardo.ecomerce.domain.productimage.ProductImageRepository;
 import com.eduardo.ecomerce.domain.productspecification.ProductSpecificationRepository;
 import com.eduardo.ecomerce.domain.productvariant.ProductVariant;
 import com.eduardo.ecomerce.domain.productvariant.SizeRange;
+import com.eduardo.ecomerce.domain.productvariant.ProductVariantRepository;
 import com.eduardo.ecomerce.dto.input.product.ProductInput;
+import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.product.ProductOutput;
 import com.eduardo.ecomerce.infra.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
@@ -59,6 +61,9 @@ class ProductServiceTest {
 
     @Mock
     private ProductSpecificationRepository productSpecificationRepository;
+
+    @Mock
+    private ProductVariantRepository productVariantRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -164,7 +169,7 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, null, null, null, null);
+        productService.findAllActive(pageable, false, false, null, null, null, null, null, null, null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
     }
@@ -178,7 +183,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, categoryId, null, null, null, null, null);
+        productService.findAllActive(pageable, false, false, categoryId, null, null, null, null, null, null);
 
         ArgumentCaptor<Collection<UUID>> captor = ArgumentCaptor.forClass(Collection.class);
         verify(productRepository).search(captor.capture(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
@@ -192,7 +197,7 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, Brand.FAKINI, null, null, null, null);
+        productService.findAllActive(pageable, false, false, null, Brand.FAKINI, null, null, null, null, null);
 
         verify(productRepository).search(isNull(), eq(false), eq(Brand.FAKINI.getSpecificationValues()), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
     }
@@ -204,9 +209,64 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, null, null, null);
+        productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, null, null, null, null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), eq(SizeRange.QUATRO_DEZ_ANOS.getAcceptedSizes()), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com tamanhos específicos deve repassar a lista limpa para search")
+    void findAllActiveWithSizesPassesTrimmedListToSearch() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(productRepository.search(isNull(), eq(false), isNull(), eq(List.of("4", "6")), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(pageable, false, false, null, null, null, List.of(" 4 ", "", "6", "4"), null, null, null);
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), eq(List.of("4", "6")), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive só com tamanhos em branco não deve filtrar por tamanho")
+    void findAllActiveWithBlankSizesDoesNotFilterBySize() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(pageable, false, false, null, null, null, List.of(" ", ""), null, null, null);
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com faixa e tamanhos deve repassar só a interseção")
+    void findAllActiveWithSizeRangeAndSizesPassesIntersection() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(productRepository.search(isNull(), eq(false), isNull(), eq(List.of("6")), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, List.of("2", "6"), null, null, null);
+
+        verify(productRepository).search(isNull(), eq(false), isNull(), eq(List.of("6")), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAllActive com faixa e tamanhos sem interseção deve devolver página vazia sem consultar")
+    void findAllActiveWithDisjointSizeRangeAndSizesReturnsEmptyPage() {
+        Pageable pageable = PageRequest.of(0, 20);
+
+        PageResponse<ProductOutput> result = productService.findAllActive(pageable, false, false, null, null, SizeRange.QUATRO_DEZ_ANOS, List.of("2"), null, null, null);
+
+        assertThat(result.content()).isEmpty();
+        verify(productRepository, never()).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("findAvailableSizes deve devolver os tamanhos do repositório em ordem de grade")
+    void findAvailableSizesReturnsSortedSizes() {
+        when(productVariantRepository.findAvailableSizes()).thenReturn(List.of("10", "P bebê", "2", "G"));
+
+        assertThat(productService.findAvailableSizes()).containsExactly("P bebê", "2", "10", "G");
     }
 
     @Test
@@ -216,7 +276,7 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, false, false, null, null, null, null, "   ", null);
+        productService.findAllActive(pageable, false, false, null, null, null, null, null, "   ", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(), any(Pageable.class));
     }
@@ -228,7 +288,7 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, true, false, null, null, null, null, "  SKU-1 ", null);
+        productService.findAllActive(pageable, true, false, null, null, null, null, null, "  SKU-1 ", null);
 
         verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%sku%", "%1%")), eq("sku-1"), eq(false), isNull(), isNull(), any(Pageable.class));
     }
@@ -240,7 +300,7 @@ class ProductServiceTest {
         when(productRepository.search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(pageable, true, false, null, null, null, null, "7891234567895", null);
+        productService.findAllActive(pageable, true, false, null, null, null, null, null, "7891234567895", null);
 
         verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), eq(List.of("%7891234567895%")), eq("7891234567895"), eq(false), isNull(), isNull(), any(Pageable.class));
     }
@@ -251,7 +311,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "Salopete Bebês de Poá", null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, "Salopete Bebês de Poá", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(),
                 eq(List.of("%salopete%", "%bebe%", "%poa%")), eq("salopete bebês de poá"), eq(false), isNull(), isNull(), any(Pageable.class));
@@ -263,7 +323,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(2, 20), false, false, null, null, null, null, null, null);
+        productService.findAllActive(PageRequest.of(2, 20), false, false, null, null, null, null, null, null, null);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), captor.capture());
@@ -279,7 +339,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"))), false, false, null, null, null, null, null, null);
+        productService.findAllActive(PageRequest.of(0, 20, Sort.by(Sort.Order.asc("name"))), false, false, null, null, null, null, null, null, null);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(productRepository).search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), captor.capture());
@@ -292,7 +352,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), true, true, null, null, null, null, null, null);
+        productService.findAllActive(PageRequest.of(0, 20), true, true, null, null, null, null, null, null, null);
 
         verify(productRepository).search(isNull(), eq(true), isNull(), isNull(), isNull(), isNull(), eq(true), isNull(), isNull(), any(Pageable.class));
     }
@@ -303,7 +363,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, SeasonalCollection.NATAL, null, null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, SeasonalCollection.NATAL, null, null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
                 eq(SeasonalCollection.NATAL), isNull(), any(Pageable.class));
@@ -315,7 +375,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, " Natal ", null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, " Natal ", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
                 eq(SeasonalCollection.NATAL), isNull(), any(Pageable.class));
@@ -327,7 +387,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "roupa de natal", null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, "roupa de natal", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false),
                 eq(SeasonalCollection.NATAL), isNull(), any(Pageable.class));
@@ -339,7 +399,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "Pijama de Natal", null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, "Pijama de Natal", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), eq(List.of("%pijama%")), eq("pijama"), eq(false),
                 eq(SeasonalCollection.NATAL), isNull(), any(Pageable.class));
@@ -351,7 +411,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, "vestido", null);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, "vestido", null);
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), eq(List.of("%vestido%")), eq("vestido"), eq(false),
                 isNull(), isNull(), any(Pageable.class));
@@ -394,7 +454,7 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, new BigDecimal("49.90"));
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, null, new BigDecimal("49.90"));
 
         verify(productRepository).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(),
                 eq(new BigDecimal("49.90")), any(Pageable.class));
@@ -406,8 +466,8 @@ class ProductServiceTest {
         when(productRepository.search(any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, BigDecimal.ZERO);
-        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, new BigDecimal("-1"));
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, null, BigDecimal.ZERO);
+        productService.findAllActive(PageRequest.of(0, 20), false, false, null, null, null, null, null, null, new BigDecimal("-1"));
 
         verify(productRepository, times(2)).search(isNull(), eq(false), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(),
                 isNull(), any(Pageable.class));

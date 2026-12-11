@@ -355,6 +355,63 @@ class ProductRepositorySearchTest {
         assertThat(productRepository.findById(b.getId()).orElseThrow().getMinPrice()).isNull();
     }
 
+    @Test
+    void filtroTamanho_achaProdutoComOTamanhoEmEstoque() {
+        Product vestido = product("Vestido Floral", true);
+        sizedVariant(vestido, "4", 2);
+        product("Short Liso", true);
+        flushAndClear();
+
+        assertThat(bySizes(List.of("4"))).extracting(Product::getName).containsExactly("Vestido Floral");
+    }
+
+    @Test
+    void filtroTamanho_ignoraTamanhoEsgotadoMesmoComOutroTamanhoEmEstoque() {
+        Product vestido = product("Vestido Floral", true);
+        sizedVariant(vestido, "4", 0);
+        sizedVariant(vestido, "6", 3);
+        flushAndClear();
+
+        assertThat(bySizes(List.of("4"))).isEmpty();
+        assertThat(bySizes(List.of("6"))).extracting(Product::getName).containsExactly("Vestido Floral");
+    }
+
+    @Test
+    void filtroTamanho_comIncludeOutOfStockMostraTamanhoEsgotado() {
+        Product vestido = product("Vestido Floral", true);
+        sizedVariant(vestido, "4", 0);
+        flushAndClear();
+
+        List<Product> result = productRepository.search(null, true, null, List.of("4"), null, null, true, null, null, PageRequest.of(0, 20))
+                .getContent();
+
+        assertThat(result).extracting(Product::getName).containsExactly("Vestido Floral");
+    }
+
+    @Test
+    void filtroVariosTamanhos_trazProdutoUmaVez() {
+        Product vestido = product("Vestido Floral", true);
+        sizedVariant(vestido, "4", 1);
+        sizedVariant(vestido, "6", 1);
+        flushAndClear();
+
+        assertThat(bySizes(List.of("4", "6"))).hasSize(1);
+    }
+
+    private List<Product> bySizes(List<String> sizes) {
+        return productRepository.search(null, true, null, sizes, null, null, false, null, null, PageRequest.of(0, 20))
+                .getContent();
+    }
+
+    private void sizedVariant(Product product, String size, int stock) {
+        ProductVariant variant = new ProductVariant();
+        variant.setProduct(product);
+        variant.setSize(size);
+        variant.setPrice(new BigDecimal("49.90"));
+        variant.setStock(stock);
+        entityManager.persist(variant);
+    }
+
     private List<Product> natal(List<java.util.UUID> categoryIds) {
         return productRepository.search(categoryIds, true, null, null, null, null, false,
                 SeasonalCollection.NATAL, null, PageRequest.of(0, 20)).getContent();
