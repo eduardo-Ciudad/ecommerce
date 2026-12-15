@@ -60,7 +60,28 @@ class CreateLocalSaleInputValidationTest {
 
     @Test
     void semCelular_invalido() {
-        assertThat(invalidFields(input("Cris vizinha", null, null))).containsExactly("customerPhone");
+        assertThat(invalidFields(input("Cris vizinha", null, null))).containsExactly("customerPhoneOrContact");
+    }
+
+    private static CreateLocalSaleInput inputWithContact(String phone, Long blingContactId) {
+        return new CreateLocalSaleInput(
+                List.of(new CreateLocalSaleInput.Item(UUID.randomUUID(), 1)),
+                LocalPaymentMethod.CASH, "Cris vizinha", phone, null, null, blingContactId);
+    }
+
+    @Test
+    void contatoDoBlingSemCelular_valido() {
+        assertThat(validator.validate(inputWithContact(null, 123L))).isEmpty();
+    }
+
+    @Test
+    void contatoDoBlingComCelularInvalido_invalido() {
+        assertThat(invalidFields(inputWithContact("9962-71", 123L))).containsExactly("customerPhone");
+    }
+
+    @Test
+    void contatoDoBlingComIdZero_invalido() {
+        assertThat(invalidFields(inputWithContact("17996247172", 0L))).containsExactly("blingContactId");
     }
 
     @Test

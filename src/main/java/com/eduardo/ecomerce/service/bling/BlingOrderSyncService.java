@@ -122,6 +122,11 @@ public class BlingOrderSyncService {
     }
 
     private Long resolveContact(Order order) {
+        if (order.getBlingContactId() != null) {
+            // contato escolhido pelo admin na venda no balcão
+            return order.getBlingContactId();
+        }
+
         String phone = order.getCustomerPhone();
         boolean hasPhone = phone != null && !phone.isBlank();
         if (order.isLocalSale() && !hasPhone) {

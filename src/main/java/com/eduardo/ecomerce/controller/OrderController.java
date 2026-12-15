@@ -7,6 +7,8 @@ import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.order.OrderOutput;
 import com.eduardo.ecomerce.infra.security.SecurityUtils;
 import com.eduardo.ecomerce.service.OrderService;
+import com.eduardo.ecomerce.dto.output.order.BlingContactOutput;
+import com.eduardo.ecomerce.service.bling.BlingContactSearchService;
 import com.eduardo.ecomerce.service.bling.BlingOrderSyncService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -31,6 +33,7 @@ public class OrderController {
 
     private final OrderService orderService;
     private final BlingOrderSyncService blingOrderSyncService;
+    private final BlingContactSearchService blingContactSearchService;
 
     @PostMapping
     @Operation(summary = "Criar pedido", description = "Cria um novo pedido a partir dos itens do carrinho do usuário autenticado")
@@ -97,6 +100,19 @@ public class OrderController {
     public ResponseEntity<OrderOutput> createLocalSale(@RequestBody @Valid CreateLocalSaleInput input) {
         UUID adminId = SecurityUtils.getAuthenticatedUserId();
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createLocalSale(adminId, input));
+    }
+
+    @GetMapping("/admin/local-sales/customers")
+    @Operation(summary = "Buscar cliente no Bling", description = "Busca contatos já cadastrados no Bling por nome, celular ou CPF "
+            + "para a venda no balcão. Termos com menos de 3 caracteres devolvem lista vazia. Requer perfil ADMIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Contatos encontrados (até 10)"),
+            @ApiResponse(responseCode = "403", description = "Sem permissão"),
+            @ApiResponse(responseCode = "502", description = "Falha ao consultar o Bling")
+    })
+    public ResponseEntity<List<BlingContactOutput>> searchLocalSaleCustomers(
+            @RequestParam(name = "q", defaultValue = "") String q) {
+        return ResponseEntity.ok(blingContactSearchService.search(q));
     }
 
     @PostMapping("/admin/{id}/bling/resend")

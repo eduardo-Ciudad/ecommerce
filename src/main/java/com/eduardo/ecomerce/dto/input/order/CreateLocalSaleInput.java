@@ -11,13 +11,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/** Venda de balcão registrada pelo admin: sem carrinho, frete nem endereço; nome e celular viram o contato no Bling. */
+/**
+ * Venda de balcão registrada pelo admin: sem carrinho, frete nem endereço.
+ * Com blingContactId a venda usa um contato já cadastrado no Bling; sem ele, nome e celular viram o contato.
+ */
 public record CreateLocalSaleInput(
         @NotEmpty(message = "Informe ao menos um item")
         List<@Valid @NotNull Item> items,
@@ -29,7 +33,6 @@ public record CreateLocalSaleInput(
         @Size(max = 100, message = "Nome do cliente deve ter no máximo 100 caracteres")
         String customerName,
 
-        @NotBlank(message = "Celular é obrigatório")
         @Pattern(regexp = "^\\(?\\d{2}\\)?[\\s-]?\\d{4,5}-?\\d{4}$", message = "Celular inválido")
         String customerPhone,
 
@@ -38,8 +41,23 @@ public record CreateLocalSaleInput(
 
         @DecimalMin(value = "0.00", message = "Desconto não pode ser negativo")
         @Digits(integer = 8, fraction = 2, message = "Desconto inválido")
-        BigDecimal discountAmount
+        BigDecimal discountAmount,
+
+        @Positive(message = "Contato do Bling inválido")
+        Long blingContactId
 ) {
+    public CreateLocalSaleInput(List<Item> items, LocalPaymentMethod paymentMethod, String customerName,
+                                String customerPhone, String customerDocument, BigDecimal discountAmount) {
+        this(items, paymentMethod, customerName, customerPhone, customerDocument, discountAmount, null);
+    }
+
+    /** Sem contato escolhido do Bling, o celular é obrigatório porque o Bling exige ao criar o contato. */
+    @JsonIgnore
+    @AssertTrue(message = "Celular é obrigatório")
+    public boolean isCustomerPhoneOrContact() {
+        return blingContactId != null || (customerPhone != null && !customerPhone.isBlank());
+    }
+
     public record Item(
             UUID variantId,
 

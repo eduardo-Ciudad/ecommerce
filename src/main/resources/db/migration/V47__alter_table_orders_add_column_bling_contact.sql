@@ -1,0 +1,1 @@
+ALTER TABLE orders ADD COLUMN bling_contact_id BIGINT;

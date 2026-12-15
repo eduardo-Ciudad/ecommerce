@@ -130,6 +130,9 @@ public class Order {
     @Column(name = "bling_synced_at")
     private LocalDateTime blingSyncedAt;
 
+    @Column(name = "bling_contact_id")
+    private Long blingContactId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private OrderChannel channel = OrderChannel.SITE;

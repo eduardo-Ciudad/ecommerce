@@ -333,6 +333,34 @@ class mmOrderServiceLocalSaleTest {
         assertThat(order.getItems().get(0).getQuantity()).isEqualTo(3);
         assertThat(order.getTotal()).isEqualByComparingTo("120.00");
     }
+    // ================= contato escolhido do Bling =================
+
+    @Test
+    void vendaLocal_comContatoDoBling_gravaOIdDoContato() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(new Item(vestido.getId(), 1)), LocalPaymentMethod.CASH, "Cris vizinha", PHONE, null, null, 123L));
+
+        assertThat(savedOrder().getBlingContactId()).isEqualTo(123L);
+    }
+
+    @Test
+    void vendaLocal_comContatoDoBlingSemCelular_celularFicaNull() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(new Item(vestido.getId(), 1)), LocalPaymentMethod.CASH, "Cris vizinha", null, null, null, 123L));
+
+        Order order = savedOrder();
+        assertThat(order.getCustomerPhone()).isNull();
+        assertThat(order.getBlingContactId()).isEqualTo(123L);
+    }
+
+    @Test
+    void vendaLocal_semContatoDoBling_idDoContatoFicaNull() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(new Item(vestido.getId(), 1)), LocalPaymentMethod.CASH, "Cris vizinha", PHONE, null, null));
+
+        assertThat(savedOrder().getBlingContactId()).isNull();
+    }
+
     // ================= item avulso (Diversos) =================
 
     @Test

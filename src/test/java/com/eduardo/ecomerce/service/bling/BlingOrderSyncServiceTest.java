@@ -190,6 +190,23 @@ class BlingOrderSyncServiceTest {
     }
 
     @Test
+    void sync_vendaLocalComContatoEscolhido_usaOContatoSemBuscarNemCriar() {
+        asLocalSale(null);
+        order.setCustomerDocument("52998224725");
+        order.setBlingContactId(321L);
+        noExistingSaleOrder();
+        when(mapper.toSaleOrder(order, 321L)).thenReturn(salePayload);
+        saleOrderCreated();
+
+        assertThat(service.sync(orderId)).isEqualTo(BlingSyncOutcome.SENT);
+
+        verify(mapper).toSaleOrder(order, 321L);
+        verify(blingClient, never()).findContactsByDocument(anyString(), anyString());
+        verify(blingClient, never()).findContactsByPhone(anyString(), anyString());
+        verify(blingClient, never()).createContact(anyString(), any());
+    }
+
+    @Test
     void sync_vendaLocalSemCelular_usaContatoGenericoSemBuscarNemCriarContato() {
         asLocalSale(null);
         noExistingSaleOrder();

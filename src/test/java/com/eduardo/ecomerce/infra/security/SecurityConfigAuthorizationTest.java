@@ -12,6 +12,7 @@ import com.eduardo.ecomerce.service.AuthService;
 import com.eduardo.ecomerce.service.OrderService;
 import com.eduardo.ecomerce.service.PaymentService;
 import com.eduardo.ecomerce.service.ProductService;
+import com.eduardo.ecomerce.service.bling.BlingContactSearchService;
 import com.eduardo.ecomerce.service.bling.BlingOrderSyncService;
 import com.eduardo.ecomerce.service.payment.InfinitePayCheckoutService;
 import com.eduardo.ecomerce.service.payment.InfinitePayConfirmation;
@@ -73,6 +74,9 @@ class SecurityConfigAuthorizationTest {
 
     @MockitoBean
     private BlingOrderSyncService blingOrderSyncService;
+
+    @MockitoBean
+    private BlingContactSearchService blingContactSearchService;
 
     @MockitoBean
     private InfinitePayCheckoutService infinitePayCheckoutService;
@@ -170,6 +174,35 @@ class SecurityConfigAuthorizationTest {
                         .content("{}"))
                 .andExpect(status().isForbidden());
         org.mockito.Mockito.verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @DisplayName("GET /orders/admin/local-sales/customers sem autenticação retorna 401")
+    void localSaleCustomerSearchRejectsAnonymous() throws Exception {
+        mockMvc.perform(get("/orders/admin/local-sales/customers").param("q", "Cris"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /orders/admin/local-sales/customers bloqueia cliente sem papel ADMIN")
+    void localSaleCustomerSearchRejectsNonAdminUser() throws Exception {
+        mockMvc.perform(get("/orders/admin/local-sales/customers").param("q", "Cris")
+                        .with(user("cliente").roles("CLIENT")))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(blingContactSearchService);
+    }
+
+    @Test
+    @DisplayName("GET /orders/admin/local-sales/customers devolve contatos para ADMIN")
+    void localSaleCustomerSearchAllowsAdmin() throws Exception {
+        when(blingContactSearchService.search("Cris")).thenReturn(List.of(
+                new com.eduardo.ecomerce.dto.output.order.BlingContactOutput(123L, "Cris Vizinha", null, "17996247172")));
+
+        mockMvc.perform(get("/orders/admin/local-sales/customers").param("q", "Cris")
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(123))
+                .andExpect(jsonPath("$[0].name").value("Cris Vizinha"));
     }
 
     private static OrderOutput orderOutput(UUID orderId, UUID userId) {

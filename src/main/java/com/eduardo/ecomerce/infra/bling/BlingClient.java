@@ -131,6 +131,18 @@ public class BlingClient {
         );
     }
 
+    /** Busca livre de contatos (nome, documento, telefone) para a venda no balcão. */
+    public JsonNode searchContacts(String accessToken, String term, int limit) {
+        return authenticatedGet(
+                accessToken,
+                uriBuilder -> uriBuilder
+                        .path("/contatos")
+                        .queryParam("pesquisa", term)
+                        .queryParam("limite", limit)
+                        .build()
+        );
+    }
+
     public JsonNode createContact(String accessToken, JsonNode body) {
         return authenticatedPost(accessToken, uriBuilder -> uriBuilder.path("/contatos").build(), body);
     }
