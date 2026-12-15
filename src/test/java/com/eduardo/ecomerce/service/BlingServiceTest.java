@@ -572,6 +572,170 @@ class BlingServiceTest {
         assertThat(result).isEqualTo(new ProductResyncResult(PRODUCT_ID, "Body Liso", 1, 0, 0, 0));
     }
 
+    // ---------- resyncProductByBlingId (sincronizar pelo ID do Bling, inclusive produto novo) ----------
+
+    private Product savedWithId(Product product) {
+        if (product.getId() == null) {
+            product.setId(PRODUCT_ID);
+        }
+        return product;
+    }
+
+    @Test
+    void resyncByBlingIdCreatesNewParentProductAndReturnsItsId() throws Exception {
+        when(transactionManager.getTransaction(any(DefaultTransactionDefinition.class)))
+                .thenReturn(transactionStatus);
+        validToken();
+        Category category = category77();
+
+        when(blingClient.getProductById("token", 700L)).thenReturn(json("""
+            {"data":{"id":700,"nome":"Conjunto Novo","formato":"V","variacoes":[
+              {"id":801,"codigo":"SKU-801","preco":10,"categoria":{"id":77},"estoque":{"saldoVirtualTotal":1},
+               "variacao":{"nome":"tamanho:1","produtoPai":{"id":700}}}
+            ]}}
+            """));
+        when(categoryRepository.findByBlingCategoryId(77L)).thenReturn(Optional.of(category));
+        Product[] created = new Product[1];
+        when(productRepository.findByBlingProductId(700L)).thenAnswer(invocation ->
+                Optional.ofNullable(created[0]));
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> {
+            created[0] = savedWithId(invocation.getArgument(0));
+            return created[0];
+        });
+        when(productVariantRepository.findByBlingVariationId(801L)).thenReturn(Optional.empty());
+        when(productVariantRepository.findBySku("SKU-801")).thenReturn(Optional.empty());
+
+        ProductResyncResult result = service.resyncProductByBlingId(700L);
+
+        assertThat(created[0].getBlingProductId()).isEqualTo(700L);
+        assertThat(created[0].getName()).isEqualTo("Conjunto Novo");
+        verify(productVariantRepository).zeroStockOfVariantsMissingFromBling(PRODUCT_ID, Set.of(801L));
+        verify(productRepository).refreshMinPrice(PRODUCT_ID);
+        assertThat(result).isEqualTo(new ProductResyncResult(PRODUCT_ID, "Conjunto Novo", 1, 0, 0, 0));
+    }
+
+    @Test
+    void resyncByBlingIdOfExistingParentUpdatesIt() throws Exception {
+        when(transactionManager.getTransaction(any(DefaultTransactionDefinition.class)))
+                .thenReturn(transactionStatus);
+        validToken();
+        Category category = category77();
+        Product product = existingProduct(700L, category);
+
+        when(blingClient.getProductById("token", 700L)).thenReturn(json("""
+            {"data":{"id":700,"nome":"Conjunto","formato":"V","variacoes":[
+              {"id":801,"codigo":"SKU-801","preco":10,"categoria":{"id":77},"estoque":{"saldoVirtualTotal":5},
+               "variacao":{"nome":"tamanho:1","produtoPai":{"id":700}}}
+            ]}}
+            """));
+        when(categoryRepository.findByBlingCategoryId(77L)).thenReturn(Optional.of(category));
+        when(productRepository.findByBlingProductId(700L)).thenReturn(Optional.of(product));
+        when(productVariantRepository.findByBlingVariationId(801L)).thenReturn(Optional.empty());
+        when(productVariantRepository.findBySku("SKU-801")).thenReturn(Optional.empty());
+
+        ProductResyncResult result = service.resyncProductByBlingId(700L);
+
+        verify(productRepository, never()).findById(any());
+        assertThat(product.getName()).isEqualTo("Conjunto");
+        assertThat(result).isEqualTo(new ProductResyncResult(PRODUCT_ID, "Conjunto", 1, 0, 0, 0));
+    }
+
+    @Test
+    void resyncByBlingIdOfVariationSyncsTheWholeParent() throws Exception {
+        when(transactionManager.getTransaction(any(DefaultTransactionDefinition.class)))
+                .thenReturn(transactionStatus);
+        validToken();
+        Category category = category77();
+        Product product = existingProduct(700L, category);
+
+        when(blingClient.getProductById("token", 801L)).thenReturn(json("""
+            {"data":{"id":801,"nome":"Conjunto tamanho:1","codigo":"SKU-801","formato":"S","categoria":{"id":77},
+              "variacao":{"nome":"tamanho:1","produtoPai":{"id":700}}}}
+            """));
+        when(blingClient.getProductById("token", 700L)).thenReturn(json("""
+            {"data":{"id":700,"nome":"Conjunto","formato":"V","variacoes":[
+              {"id":801,"codigo":"SKU-801","preco":10,"categoria":{"id":77},"estoque":{"saldoVirtualTotal":1},
+               "variacao":{"nome":"tamanho:1","produtoPai":{"id":700}}},
+              {"id":802,"codigo":"SKU-802","preco":10,"categoria":{"id":77},"estoque":{"saldoVirtualTotal":1},
+               "variacao":{"nome":"tamanho:2","produtoPai":{"id":700}}}
+            ]}}
+            """));
+        when(categoryRepository.findByBlingCategoryId(77L)).thenReturn(Optional.of(category));
+        when(productRepository.findByBlingProductId(700L)).thenReturn(Optional.of(product));
+        when(productVariantRepository.findByBlingVariationId(any())).thenReturn(Optional.empty());
+        when(productVariantRepository.findBySku(any())).thenReturn(Optional.empty());
+
+        ProductResyncResult result = service.resyncProductByBlingId(801L);
+
+        verify(blingClient).getProductById("token", 801L);
+        verify(blingClient).getProductById("token", 700L);
+        verify(productVariantRepository, times(2)).save(any(ProductVariant.class));
+        verify(productRepository, never()).findByBlingProductId(801L);
+        assertThat(result).isEqualTo(new ProductResyncResult(PRODUCT_ID, "Conjunto", 2, 0, 0, 0));
+    }
+
+    @Test
+    void resyncByBlingIdWithoutLocalCategoryReturnsNullProductIdAndZeroesNothing() throws Exception {
+        validToken();
+
+        when(blingClient.getProductById("token", 700L)).thenReturn(json("""
+            {"data":{"id":700,"nome":"Conjunto Novo","formato":"V","variacoes":[
+              {"id":801,"codigo":"SKU-801","preco":10,"categoria":{"id":99},"estoque":{"saldoVirtualTotal":1},
+               "variacao":{"nome":"tamanho:1","produtoPai":{"id":700}}}
+            ]}}
+            """));
+        when(categoryRepository.findByBlingCategoryId(99L)).thenReturn(Optional.empty());
+        when(productRepository.findByBlingProductId(700L)).thenReturn(Optional.empty());
+
+        ProductResyncResult result = service.resyncProductByBlingId(700L);
+
+        verify(productVariantRepository, never()).zeroStockOfVariantsMissingFromBling(any(), any());
+        verify(productRepository, never()).refreshMinPrice(any());
+        verify(productRepository, never()).save(any());
+        assertThat(result).isEqualTo(new ProductResyncResult(null, "Conjunto Novo", 0, 1, 0, 0));
+    }
+
+    @Test
+    void resyncByBlingIdCreatesSimpleProduct() throws Exception {
+        when(transactionManager.getTransaction(any(DefaultTransactionDefinition.class)))
+                .thenReturn(transactionStatus);
+        validToken();
+        Category category = category77();
+
+        when(blingClient.getProductById("token", 900L)).thenReturn(json("""
+            {"data":{"id":900,"nome":"Body Liso","codigo":"SKU-900","preco":19.90,"formato":"S",
+              "categoria":{"id":77},"estoque":{"saldoVirtualTotal":4}}}
+            """));
+        when(categoryRepository.findByBlingCategoryId(77L)).thenReturn(Optional.of(category));
+        Product[] created = new Product[1];
+        when(productRepository.findByBlingProductId(900L)).thenAnswer(invocation ->
+                Optional.ofNullable(created[0]));
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> {
+            created[0] = savedWithId(invocation.getArgument(0));
+            return created[0];
+        });
+        when(productVariantRepository.findBySku("SKU-900")).thenReturn(Optional.empty());
+
+        ProductResyncResult result = service.resyncProductByBlingId(900L);
+
+        assertThat(created[0].getName()).isEqualTo("Body Liso");
+        verify(productRepository).refreshMinPrice(PRODUCT_ID);
+        verify(productVariantRepository, never()).zeroStockOfVariantsMissingFromBling(any(), any());
+        assertThat(result).isEqualTo(new ProductResyncResult(PRODUCT_ID, "Body Liso", 1, 0, 0, 0));
+    }
+
+    @Test
+    void resyncByBlingIdNotFoundInBlingThrowsNotFound() {
+        validToken();
+        when(blingClient.getProductById("token", 123L))
+                .thenThrow(new BlingIntegrationException("not found", null, 404, "RESOURCE_NOT_FOUND", null));
+
+        assertThatThrownBy(() -> service.resyncProductByBlingId(123L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("123");
+        verify(productRepository, never()).save(any());
+    }
+
     @Test
     void resyncProductThrowsNotFoundWhenProductDoesNotExist() {
         when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.empty());

@@ -413,6 +413,39 @@ class BlingFullSyncServiceTest {
         assertThat(service.resyncProduct(PRODUCT_ID)).isEqualTo(RESYNC_RESULT);
     }
 
+    @Test
+    void resyncByBlingIdDelegatesAndReleasesLockAfterwards() {
+        BlingFullSyncService service = directService();
+        when(blingService.resyncProductByBlingId(700L)).thenReturn(RESYNC_RESULT);
+
+        assertThat(service.resyncProductByBlingId(700L)).isEqualTo(RESYNC_RESULT);
+        assertThat(service.resyncProductByBlingId(700L)).isEqualTo(RESYNC_RESULT);
+
+        verify(blingService, times(2)).resyncProductByBlingId(700L);
+    }
+
+    @Test
+    void resyncByBlingIdIsRejectedWhileFullSyncIsRunning() {
+        BlingFullSyncService service = deferredService();
+        service.start();
+
+        assertThatThrownBy(() -> service.resyncProductByBlingId(700L))
+                .isInstanceOf(BlingSyncAlreadyRunningException.class);
+        verify(blingService, never()).resyncProductByBlingId(any());
+    }
+
+    @Test
+    void resyncByBlingIdReleasesLockWhenDelegateThrows() {
+        BlingFullSyncService service = directService();
+        when(blingService.resyncProductByBlingId(700L))
+                .thenThrow(new IllegalStateException("Bling fora do ar"))
+                .thenReturn(RESYNC_RESULT);
+
+        assertThatThrownBy(() -> service.resyncProductByBlingId(700L))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(service.resyncProductByBlingId(700L)).isEqualTo(RESYNC_RESULT);
+    }
+
     private static Answer<SyncProductsResult> products(java.util.function.Consumer<SyncProgressListener> script) {
         return invocation -> {
             script.accept(invocation.getArgument(0));

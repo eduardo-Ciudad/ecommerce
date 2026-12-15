@@ -128,6 +128,18 @@ public class BlingFullSyncService {
         }
     }
 
+    /** Sincroniza pelo ID do Bling (inclusive produto novo); mesma trava do sync completo. */
+    public ProductResyncResult resyncProductByBlingId(Long blingProductId) {
+        if (!running.compareAndSet(false, true)) {
+            throw new BlingSyncAlreadyRunningException();
+        }
+        try {
+            return blingService.resyncProductByBlingId(blingProductId);
+        } finally {
+            running.set(false);
+        }
+    }
+
     void execute(BlingSyncRun run) {
         log.info("Sync completo do Bling iniciado (run={})", run.getId());
         try {

@@ -385,6 +385,37 @@ public class BlingService {
 
         AtomicReference<String> tokenRef = new AtomicReference<>(getValidAccessToken());
         JsonNode detail = fetchProductDetailOrNotFound(tokenRef, blingProductId);
+        return resyncFromDetail(tokenRef, blingProductId, detail, productId);
+    }
+
+    /**
+     * Sincroniza um produto pelo ID do Bling, inclusive produto que ainda não existe no site.
+     * Se o ID for de uma variação, sincroniza o produto pai inteiro.
+     * Sem a categoria no site o produto não é criado: o resultado volta com productId nulo.
+     */
+    public ProductResyncResult resyncProductByBlingId(Long blingProductId) {
+        AtomicReference<String> tokenRef = new AtomicReference<>(getValidAccessToken());
+        JsonNode detail = fetchProductDetailOrNotFound(tokenRef, blingProductId);
+
+        Long parentId = parentIdOfVariation(detail.path("data"));
+        if (parentId != null && !parentId.equals(blingProductId)) {
+            log.info("ID do Bling {} é de uma variação; sincronizando o produto pai {}", blingProductId, parentId);
+            return resyncFromDetail(tokenRef, parentId, fetchProductDetailOrNotFound(tokenRef, parentId), null);
+        }
+        return resyncFromDetail(tokenRef, blingProductId, detail, null);
+    }
+
+    private static Long parentIdOfVariation(JsonNode data) {
+        if ("V".equals(data.path("formato").asText())) {
+            return null;
+        }
+        JsonNode parentId = data.path("variacao").path("produtoPai").path("id");
+        return parentId.canConvertToLong() && parentId.asLong() != 0 ? parentId.asLong() : null;
+    }
+
+    /** knownProductId nulo: o produto pode ter sido criado agora, então o id é buscado depois do upsert. */
+    private ProductResyncResult resyncFromDetail(AtomicReference<String> tokenRef, Long blingProductId,
+                                                 JsonNode detail, UUID knownProductId) {
         JsonNode data = detail.path("data");
 
         if (!"V".equals(data.path("formato").asText())) {
@@ -397,7 +428,10 @@ public class BlingService {
                     data.path("formato").asText("")
             );
             boolean synced = upsertProductSimples(tokenRef, item);
-            refreshMinPrice(productId);
+            UUID productId = knownProductId != null ? knownProductId : findProductIdByBlingId(blingProductId);
+            if (productId != null) {
+                refreshMinPrice(productId);
+            }
             return new ProductResyncResult(productId, item.nome(), synced ? 1 : 0, synced ? 0 : 1, 0, 0);
         }
 
@@ -405,6 +439,7 @@ public class BlingService {
         JsonNode variationNodes = data.path("variacoes");
         if (!variationNodes.isArray() || variationNodes.isEmpty()) {
             log.warn("Produto pai do Bling sem variações no detalhe (blingProductId={}), nada a ressincronizar", blingProductId);
+            UUID productId = knownProductId != null ? knownProductId : findProductIdByBlingId(blingProductId);
             return new ProductResyncResult(productId, parentNome, 0, 0, 0, 0);
         }
 
@@ -441,6 +476,13 @@ public class BlingService {
             }
         }
 
+        UUID productId = knownProductId != null ? knownProductId : findProductIdByBlingId(blingProductId);
+        if (productId == null) {
+            log.warn("Produto do Bling {} não foi criado no site (nenhuma variação sincronizada, "
+                    + "provavelmente categoria ainda não sincronizada)", blingProductId);
+            return new ProductResyncResult(null, parentNome, synced, skipped, failed, 0);
+        }
+
         // usa todas as variações listadas pelo Bling (não só as que deram certo) pra não zerar estoque por falha de rede
         Integer zeroed = transactionTemplate.execute(status ->
                 productVariantRepository.zeroStockOfVariantsMissingFromBling(productId, listedVariationIds));
@@ -451,6 +493,10 @@ public class BlingService {
 
         refreshMinPrice(productId);
         return new ProductResyncResult(productId, parentNome, synced, skipped, failed, variantsZeroed);
+    }
+
+    private UUID findProductIdByBlingId(Long blingProductId) {
+        return productRepository.findByBlingProductId(blingProductId).map(Product::getId).orElse(null);
     }
 
     // falha aqui não desfaz o sync: o min_price se corrige no próximo sync

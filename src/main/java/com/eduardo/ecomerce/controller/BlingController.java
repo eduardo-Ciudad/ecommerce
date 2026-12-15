@@ -66,6 +66,12 @@ public class BlingController {
         return ResponseEntity.ok(blingFullSyncService.resyncProduct(productId));
     }
 
+    /** Sincroniza pelo ID do Bling, inclusive produto que ainda não existe no site; 409 se o sync completo estiver rodando. */
+    @PostMapping("/sync/product/by-bling-id/{blingProductId}")
+    public ResponseEntity<ProductResyncResult> resyncProductByBlingId(@PathVariable Long blingProductId) {
+        return ResponseEntity.ok(blingFullSyncService.resyncProductByBlingId(blingProductId));
+    }
+
     @GetMapping("/sync/status")
     public ResponseEntity<BlingSyncStatusOutput> syncStatus() {
         return blingFullSyncService.getLatestStatus()
