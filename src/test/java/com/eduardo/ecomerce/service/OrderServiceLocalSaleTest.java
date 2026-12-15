@@ -333,4 +333,90 @@ class mmOrderServiceLocalSaleTest {
         assertThat(order.getItems().get(0).getQuantity()).isEqualTo(3);
         assertThat(order.getTotal()).isEqualByComparingTo("120.00");
     }
+    // ================= item avulso (Diversos) =================
+
+    @Test
+    void vendaLocal_itemAvulso_naoConsultaNemBaixaEstoqueEGravaDescricao() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(Item.avulso("  Laço de cabelo ", 2, new BigDecimal("12.50"))),
+                LocalPaymentMethod.CASH, "Cris vizinha", PHONE, null, null));
+
+        Order order = savedOrder();
+        OrderItem item = order.getItems().get(0);
+        assertThat(item.getVariant()).isNull();
+        assertThat(item.getProductName()).isEqualTo("Laço de cabelo");
+        assertThat(item.getSku()).isEqualTo("DIVERSOS");
+        assertThat(item.getQuantity()).isEqualTo(2);
+        assertThat(item.getUnitPrice()).isEqualByComparingTo("12.50");
+        assertThat(item.getListUnitPrice()).isEqualByComparingTo("12.50");
+        assertThat(item.getSize()).isNull();
+        assertThat(item.getColor()).isNull();
+        assertThat(order.getTotal()).isEqualByComparingTo("25.00");
+        verifyNoInteractions(productVariantRepository);
+    }
+
+    @Test
+    void vendaLocal_itemAvulsoMisturadoComProduto_somaNoTotalEBaixaSoOProduto() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(new Item(vestido.getId(), 1), Item.avulso("Meia", 3, new BigDecimal("8.00"))),
+                LocalPaymentMethod.PIX, null, PHONE, null, new BigDecimal("3.90")));
+
+        Order order = savedOrder();
+        assertThat(order.getItems()).hasSize(2);
+        assertThat(order.getTotal()).isEqualByComparingTo("70.00");
+        assertThat(vestido.getStock()).isEqualTo(4);
+        verify(productVariantRepository, times(1)).save(any());
+    }
+
+    @Test
+    void vendaLocal_doisAvulsosComMesmaDescricao_viramItensSeparados() {
+        orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(Item.avulso("Meia", 1, new BigDecimal("8.00")), Item.avulso("Meia", 1, new BigDecimal("10.00"))),
+                LocalPaymentMethod.CASH, null, PHONE, null, null));
+
+        Order order = savedOrder();
+        assertThat(order.getItems()).hasSize(2);
+        assertThat(order.getTotal()).isEqualByComparingTo("18.00");
+    }
+
+    @Test
+    void vendaLocal_soItemAvulso_descontoMaiorQueOTotal_rejeita() {
+        CreateLocalSaleInput input = new CreateLocalSaleInput(
+                List.of(Item.avulso("Meia", 1, new BigDecimal("8.00"))),
+                LocalPaymentMethod.CASH, null, PHONE, null, new BigDecimal("8.00"));
+
+        assertThatThrownBy(() -> orderService.createLocalSale(adminId, input))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Desconto");
+
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void vendaLocal_itemAvulso_saidaSemVarianteComDescricao() {
+        OrderOutput output = orderService.createLocalSale(adminId, new CreateLocalSaleInput(
+                List.of(Item.avulso("Laço de cabelo", 1, new BigDecimal("12.00"))),
+                LocalPaymentMethod.CASH, null, PHONE, null, null));
+
+        assertThat(output.items().get(0).variantId()).isNull();
+        assertThat(output.items().get(0).productName()).isEqualTo("Laço de cabelo");
+        assertThat(output.items().get(0).sku()).isEqualTo("DIVERSOS");
+    }
+
+    @Test
+    void restoreStock_ignoraItemAvulso() {
+        Order order = new Order();
+        OrderItem avulso = new OrderItem();
+        avulso.setQuantity(1);
+        OrderItem doVestido = new OrderItem();
+        doVestido.setVariant(vestido);
+        doVestido.setQuantity(2);
+        order.getItems().add(avulso);
+        order.getItems().add(doVestido);
+
+        orderService.restoreStock(order);
+
+        assertThat(vestido.getStock()).isEqualTo(7);
+        verify(productVariantRepository, times(1)).save(vestido);
+    }
 }

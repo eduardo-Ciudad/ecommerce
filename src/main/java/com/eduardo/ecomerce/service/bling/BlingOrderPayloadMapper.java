@@ -134,7 +134,7 @@ public class BlingOrderPayloadMapper {
         Long blingProductId = variant != null ? variant.getBlingVariationId() : null;
         if (blingProductId != null) {
             node.putObject("produto").put("id", blingProductId);
-        } else {
+        } else if (variant != null) {
             log.warn("Item sem blingVariationId no pedido {} (variante {}): enviado sem produto.id, "
                     + "o Bling não vai baixar estoque deste item", order.getId(), variant != null ? variant.getId() : null);
         }

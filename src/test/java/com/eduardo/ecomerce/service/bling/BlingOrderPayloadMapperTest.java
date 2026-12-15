@@ -319,6 +319,27 @@ class BlingOrderPayloadMapperTest {
     }
 
     @Test
+    void toSaleOrder_itemAvulso_semProdutoComCodigoDiversosESemWarn(CapturedOutput output) {
+        asLocalSale("cash", "Cris vizinha");
+        OrderItem avulso = new OrderItem();
+        avulso.setQuantity(2);
+        avulso.setUnitPrice(new BigDecimal("12.00"));
+        avulso.setProductName("Laço de cabelo");
+        avulso.setSku("DIVERSOS");
+        order.getItems().add(avulso);
+        order.setTotal(new BigDecimal("143.72"));
+
+        JsonNode third = sale().path("itens").get(2);
+
+        assertThat(third.has("produto")).isFalse();
+        assertThat(third.path("codigo").asText()).isEqualTo("DIVERSOS");
+        assertThat(third.path("descricao").asText()).isEqualTo("Laço de cabelo");
+        assertThat(third.path("quantidade").asInt()).isEqualTo(2);
+        assertThat(third.path("valor").decimalValue()).isEqualTo(new BigDecimal("12.00"));
+        assertThat(output).doesNotContain("Item sem blingVariationId").doesNotContain("Total divergente");
+    }
+
+    @Test
     void toSaleOrder_semDesconto_naoEnviaDesconto() {
         order.setDiscountAmount(BigDecimal.ZERO);
         order.setCouponCode(null);

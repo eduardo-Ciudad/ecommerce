@@ -46,6 +46,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +57,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
+
+    private static final String LOOSE_ITEM_SKU = "DIVERSOS";
 
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
@@ -177,7 +180,12 @@ public class OrderService {
 
         Map<UUID, Integer> quantities = new LinkedHashMap<>();
         Map<UUID, BigDecimal> manualPrices = new HashMap<>();
+        List<CreateLocalSaleInput.Item> looseItems = new ArrayList<>();
         for (CreateLocalSaleInput.Item item : input.items()) {
+            if (item.isAvulso()) {
+                looseItems.add(item);
+                continue;
+            }
             if (quantities.containsKey(item.variantId())
                     && !samePrice(manualPrices.get(item.variantId()), item.unitPrice())) {
                 throw new BusinessException("Mesma variante com preços diferentes: " + item.variantId());
@@ -212,6 +220,11 @@ public class OrderService {
 
             variant.setStock(variant.getStock() - quantity);
             productVariantRepository.save(variant);
+        }
+
+        for (CreateLocalSaleInput.Item loose : looseItems) {
+            order.getItems().add(buildLooseItem(order, loose));
+            subtotal = subtotal.add(loose.unitPrice().multiply(BigDecimal.valueOf(loose.quantity())));
         }
 
         BigDecimal discount = input.discountAmount() != null ? input.discountAmount() : BigDecimal.ZERO;
@@ -249,6 +262,18 @@ public class OrderService {
         orderItem.setColor(variant.getColor());
         orderItem.setSku(variant.getSku());
         orderItem.setGtin(variant.getGtin());
+        return orderItem;
+    }
+
+    /** Item avulso do balcão (acessório sem cadastro): sem variante nem estoque, vai ao Bling sem produto.id. */
+    private static OrderItem buildLooseItem(Order order, CreateLocalSaleInput.Item item) {
+        OrderItem orderItem = new OrderItem();
+        orderItem.setOrder(order);
+        orderItem.setQuantity(item.quantity());
+        orderItem.setUnitPrice(item.unitPrice());
+        orderItem.setListUnitPrice(item.unitPrice());
+        orderItem.setProductName(item.description().trim());
+        orderItem.setSku(LOOSE_ITEM_SKU);
         return orderItem;
     }
 
@@ -402,6 +427,9 @@ public class OrderService {
     public void restoreStock(Order order) {
         for (OrderItem item : order.getItems()) {
             ProductVariant variant = item.getVariant();
+            if (variant == null) {
+                continue;
+            }
             variant.setStock(variant.getStock() + item.getQuantity());
             productVariantRepository.save(variant);
         }
@@ -502,6 +530,10 @@ public class OrderService {
 
     private OrderItemOutput toItemOutput(OrderItem item) {
         ProductVariant variant = item.getVariant();
+        if (variant == null) {
+            return new OrderItemOutput(item.getId(), null, item.getProductName(), item.getSize(), item.getColor(),
+                    item.getQuantity(), item.getUnitPrice(), item.getSku(), item.getGtin(), item.getListUnitPrice());
+        }
         return new OrderItemOutput(
                 item.getId(),
                 variant.getId(),

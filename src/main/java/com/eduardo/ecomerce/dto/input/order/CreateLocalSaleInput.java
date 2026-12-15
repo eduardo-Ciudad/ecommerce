@@ -1,7 +1,9 @@
 package com.eduardo.ecomerce.dto.input.order;
 
 import com.eduardo.ecomerce.domain.order.LocalPaymentMethod;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
@@ -39,8 +41,10 @@ public record CreateLocalSaleInput(
         BigDecimal discountAmount
 ) {
     public record Item(
-            @NotNull(message = "Informe a variante")
             UUID variantId,
+
+            @Size(max = 100, message = "Descrição do item avulso deve ter no máximo 100 caracteres")
+            String description,
 
             @NotNull(message = "Informe a quantidade")
             @Min(value = 1, message = "Quantidade deve ser no mínimo 1")
@@ -51,7 +55,33 @@ public record CreateLocalSaleInput(
             BigDecimal unitPrice
     ) {
         public Item(UUID variantId, Integer quantity) {
-            this(variantId, quantity, null);
+            this(variantId, null, quantity, null);
+        }
+
+        public Item(UUID variantId, Integer quantity, BigDecimal unitPrice) {
+            this(variantId, null, quantity, unitPrice);
+        }
+
+        public static Item avulso(String description, Integer quantity, BigDecimal unitPrice) {
+            return new Item(null, description, quantity, unitPrice);
+        }
+
+        @JsonIgnore
+        public boolean isAvulso() {
+            return variantId == null && description != null && !description.isBlank();
+        }
+
+        @JsonIgnore
+        @AssertTrue(message = "Informe a variante ou a descrição do item avulso, nunca os dois")
+        public boolean isVarianteOuDescricao() {
+            boolean hasDescription = description != null && !description.isBlank();
+            return (variantId != null) != hasDescription;
+        }
+
+        @JsonIgnore
+        @AssertTrue(message = "Item avulso precisa de preço")
+        public boolean isAvulsoComPreco() {
+            return !isAvulso() || unitPrice != null;
         }
     }
 }

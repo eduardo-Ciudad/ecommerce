@@ -99,4 +99,37 @@ class CreateLocalSaleInputValidationTest {
     void precoManualComTresCasas_invalido() {
         assertThat(invalidFieldsForPrice("39.999")).containsExactly("items[0].unitPrice");
     }
+    private static Set<String> invalidFieldsForItem(CreateLocalSaleInput.Item item) {
+        return invalidFields(new CreateLocalSaleInput(
+                List.of(item), LocalPaymentMethod.CASH, "Cris vizinha", "17996247172", null, null));
+    }
+
+    @Test
+    void itemAvulsoComDescricaoEPreco_valido() {
+        assertThat(invalidFieldsForItem(CreateLocalSaleInput.Item.avulso("Laço de cabelo", 2, new BigDecimal("12.00")))).isEmpty();
+    }
+
+    @Test
+    void itemAvulsoSemPreco_invalido() {
+        assertThat(invalidFieldsForItem(CreateLocalSaleInput.Item.avulso("Laço de cabelo", 1, null)))
+                .containsExactly("items[0].avulsoComPreco");
+    }
+
+    @Test
+    void itemSemVarianteESemDescricao_invalido() {
+        assertThat(invalidFieldsForItem(new CreateLocalSaleInput.Item(null, "  ", 1, new BigDecimal("12.00"))))
+                .containsExactly("items[0].varianteOuDescricao");
+    }
+
+    @Test
+    void itemComVarianteEDescricao_invalido() {
+        assertThat(invalidFieldsForItem(new CreateLocalSaleInput.Item(UUID.randomUUID(), "Laço", 1, null)))
+                .containsExactly("items[0].varianteOuDescricao");
+    }
+
+    @Test
+    void itemAvulsoComDescricaoLonga_invalido() {
+        assertThat(invalidFieldsForItem(CreateLocalSaleInput.Item.avulso("x".repeat(101), 1, new BigDecimal("12.00"))))
+                .containsExactly("items[0].description");
+    }
 }
