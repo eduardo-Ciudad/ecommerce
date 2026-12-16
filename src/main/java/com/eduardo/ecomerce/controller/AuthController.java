@@ -1,6 +1,7 @@
 package com.eduardo.ecomerce.controller;
 
 
+import com.eduardo.ecomerce.dto.input.auth.GoogleLoginInput;
 import com.eduardo.ecomerce.dto.input.login.LoginInput;
 import com.eduardo.ecomerce.dto.input.password.ChangePasswordInput;
 import com.eduardo.ecomerce.dto.input.password.ForgetPasswordInput;
@@ -11,6 +12,7 @@ import com.eduardo.ecomerce.dto.input.token.RefreshTokenInput;
 import com.eduardo.ecomerce.dto.output.auth.AuthOutput;
 import com.eduardo.ecomerce.dto.output.message.MessageOutput;
 import com.eduardo.ecomerce.service.AuthService;
+import com.eduardo.ecomerce.service.GoogleAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final GoogleAuthService googleAuthService;
 
     @PostMapping("/register")
     @Operation(summary = "Registrar novo usuário", description = "Cria uma nova conta e envia email de verificação")
@@ -50,6 +53,17 @@ public class AuthController {
     public ResponseEntity<AuthOutput> login(@RequestBody @Valid LoginInput input) {
         AuthOutput output = authService.login(input);
         return ResponseEntity.ok(output);
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Login com Google", description = "Valida o ID token do botão do Google e retorna um par de access e refresh token, criando ou vinculando a conta")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Autenticação realizada com sucesso"),
+            @ApiResponse(responseCode = "422", description = "Credenciais inválidas"),
+            @ApiResponse(responseCode = "503", description = "Login com Google indisponível")
+    })
+    public ResponseEntity<AuthOutput> google(@RequestBody @Valid GoogleLoginInput input) {
+        return ResponseEntity.ok(googleAuthService.authenticate(input.credential()));
     }
 
     @PostMapping("/refresh")
