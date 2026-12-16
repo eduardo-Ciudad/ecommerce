@@ -8,7 +8,9 @@ import com.eduardo.ecomerce.controller.OrderController;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
 import com.eduardo.ecomerce.dto.output.order.OrderOutput;
 import com.eduardo.ecomerce.infra.payment.WebhookSignatureValidator;
+import com.eduardo.ecomerce.dto.output.auth.AuthOutput;
 import com.eduardo.ecomerce.service.AuthService;
+import com.eduardo.ecomerce.service.GoogleAuthService;
 import com.eduardo.ecomerce.service.OrderService;
 import com.eduardo.ecomerce.service.PaymentService;
 import com.eduardo.ecomerce.service.ProductService;
@@ -64,6 +66,9 @@ class SecurityConfigAuthorizationTest {
     private AuthService authService;
 
     @MockitoBean
+    private GoogleAuthService googleAuthService;
+
+    @MockitoBean
     private PaymentService paymentService;
 
     @MockitoBean
@@ -90,6 +95,18 @@ class SecurityConfigAuthorizationTest {
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                         .content("{\"order_nsu\":\"pedido\",\"transaction_nsu\":\"trx\",\"invoice_slug\":\"abc\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /auth/google é público e devolve o par de tokens")
+    void googleLoginIsPublic() throws Exception {
+        when(googleAuthService.authenticate("id-token")).thenReturn(new AuthOutput("access", "refresh"));
+
+        mockMvc.perform(post("/auth/google")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"id-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access"));
     }
 
     @ParameterizedTest(name = "{0}")
