@@ -28,6 +28,17 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("GoogleLoginUnavailableException deve retornar 503 com mensagem fixa, sem o motivo técnico")
+    void googleLoginUnavailable_returns503() {
+        ResponseEntity<Map<String, String>> response =
+                handler.handleGoogleLoginUnavailable(new GoogleLoginUnavailableException("GOOGLE_CLIENT_ID não configurado"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody().get("error")).startsWith("Login com Google indisponível");
+        assertThat(response.getBody().get("error")).doesNotContain("GOOGLE_CLIENT_ID");
+    }
+
+    @Test
     @DisplayName("IllegalArgumentException deve retornar 400 com mensagem")
     void illegalArgument_returns400() {
         ResponseEntity<Map<String, String>> response =
