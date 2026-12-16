@@ -40,6 +40,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", ex.getMessage()));
     }
 
+    @ExceptionHandler(GoogleLoginUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleGoogleLoginUnavailable(GoogleLoginUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Login com Google indisponível no momento. Entre com e-mail e senha ou tente novamente em alguns minutos."));
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, String>> handleBusiness(BusinessException ex) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
