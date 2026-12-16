@@ -24,6 +24,8 @@ public class JwtService {
     @Value("${jwt.refresh-expiration}")
     private long refreshExpiration;
 
+    static final String CLAIM_TOKEN_VERSION = "ver";
+
     public String generateToken(UserDetails userDetails) {
         return buildToken(userDetails, expiration);
     }
@@ -35,6 +37,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(userDetails.getUsername())
                 .claim("typ", "refresh")
+                .claim(CLAIM_TOKEN_VERSION, user.currentTokenVersion())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + refreshExpiration))
                 .signWith(getSigningKey())
@@ -51,6 +54,7 @@ public class JwtService {
                 .claim("name", user.getName())
                 .claim("id", user.getId().toString())
                 .claim("emailVerified", user.getEmailVerified())
+                .claim(CLAIM_TOKEN_VERSION, user.currentTokenVersion())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationTime))
                 .signWith(getSigningKey())
@@ -63,7 +67,18 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        return username.equals(userDetails.getUsername())
+                && !isTokenExpired(token)
+                && hasCurrentTokenVersion(token, userDetails);
+    }
+
+    private boolean hasCurrentTokenVersion(String token, UserDetails userDetails) {
+        if (!(userDetails instanceof com.eduardo.ecomerce.domain.user.User user)) {
+            return true;
+        }
+        Integer tokenVersion = extractClaim(token, claims -> claims.get(CLAIM_TOKEN_VERSION, Integer.class));
+        int version = tokenVersion == null ? 0 : tokenVersion;
+        return version == user.currentTokenVersion();
     }
 
     private boolean isTokenExpired(String token) {
