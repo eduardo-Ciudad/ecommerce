@@ -78,7 +78,7 @@ class OrderRepositoryTest {
     void claimForBlingSync_pending_pegaEMarcaProcessing() {
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PENDING);
 
-        int claimed = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE);
+        int claimed = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS);
 
         assertThat(claimed).isEqualTo(1);
         Order reloaded = reload(order);
@@ -90,14 +90,14 @@ class OrderRepositoryTest {
     void claimForBlingSync_failed_pega() {
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isEqualTo(1);
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isEqualTo(1);
     }
 
     @Test
     void claimForBlingSync_sent_naoPega() {
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.SENT);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isZero();
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
         assertThat(reload(order).getBlingSyncStatus()).isEqualTo(BlingSyncStatus.SENT);
     }
 
@@ -105,7 +105,7 @@ class OrderRepositoryTest {
     void claimForBlingSync_statusNulo_naoPega() {
         Order order = persistBlingOrder(OrderStatus.PAID, null);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isZero();
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
         assertThat(reload(order).getBlingSyncStatus()).isNull();
     }
 
@@ -114,7 +114,7 @@ class OrderRepositoryTest {
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PROCESSING);
         setBlingSyncStartedAt(order.getId(), NOW.minusMinutes(1));
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isZero();
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
     }
 
     @Test
@@ -122,7 +122,7 @@ class OrderRepositoryTest {
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PROCESSING);
         setBlingSyncStartedAt(order.getId(), STALE_BEFORE.minusMinutes(1));
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isEqualTo(1);
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isEqualTo(1);
         assertThat(reload(order).getBlingSyncStartedAt()).isEqualTo(NOW);
     }
 
@@ -130,7 +130,7 @@ class OrderRepositoryTest {
     void claimForBlingSync_pedidoNaoPaid_naoPega() {
         Order order = persistBlingOrder(OrderStatus.CANCELLED, BlingSyncStatus.PENDING);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isZero();
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
     }
 
     @Test
@@ -138,8 +138,8 @@ class OrderRepositoryTest {
         // simula listener e scheduler disputando o mesmo pedido
         Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PENDING);
 
-        int first = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE);
-        int second = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE);
+        int first = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS);
+        int second = orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS);
 
         assertThat(first).isEqualTo(1);
         assertThat(second).isZero();
@@ -190,29 +190,37 @@ class OrderRepositoryTest {
     // ----- findIdsForBlingRetry -----
 
     @Test
-    void findIdsForBlingRetry_trazSomenteElegiveisOrdenadosPorPaidAt() {
+    void findIdsForBlingRetry_trazSomenteParadosOrdenadosPorPaidAt() {
         Order pending = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PENDING);
         Order failed = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
         Order stuck = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PROCESSING);
+        Order recentPending = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PENDING);
+        Order recentFailed = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
         Order recentProcessing = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PROCESSING);
         Order exhausted = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
         Order sent = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.SENT);
         Order legacy = persistBlingOrder(OrderStatus.PAID, null);
         Order cancelled = persistBlingOrder(OrderStatus.CANCELLED, BlingSyncStatus.PENDING);
 
-        setPaidAt(pending.getId(), NOW.minusMinutes(10));
+        setPaidAt(pending.getId(), NOW.minusMinutes(16));
         setPaidAt(failed.getId(), NOW.minusMinutes(30));
+        setBlingSyncStartedAt(failed.getId(), STALE_BEFORE.minusMinutes(1));
         setPaidAt(stuck.getId(), NOW.minusMinutes(20));
         setBlingSyncStartedAt(stuck.getId(), STALE_BEFORE.minusMinutes(1));
+        setPaidAt(recentPending.getId(), NOW.minusMinutes(5));
+        setPaidAt(recentFailed.getId(), NOW.minusMinutes(30));
+        setBlingSyncStartedAt(recentFailed.getId(), NOW.minusMinutes(2));
         setBlingSyncStartedAt(recentProcessing.getId(), NOW.minusMinutes(1));
+        setPaidAt(exhausted.getId(), NOW.minusMinutes(40));
         setBlingSyncAttempts(exhausted.getId(), MAX_ATTEMPTS);
+        setPaidAt(cancelled.getId(), NOW.minusMinutes(40));
         entityManager.clear();
 
         List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE);
 
         assertThat(result).containsExactly(failed.getId(), stuck.getId(), pending.getId());
-        assertThat(result).doesNotContain(recentProcessing.getId(), exhausted.getId(),
-                sent.getId(), legacy.getId(), cancelled.getId());
+        assertThat(result).doesNotContain(recentPending.getId(), recentFailed.getId(), recentProcessing.getId(),
+                exhausted.getId(), sent.getId(), legacy.getId(), cancelled.getId());
     }
 
     // ----- resetBlingSyncForResend -----
@@ -271,20 +279,48 @@ class OrderRepositoryTest {
     void claimForBlingSync_vendaLocalEntregue_pega() {
         Order order = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.PENDING, OrderChannel.LOCAL);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isEqualTo(1);
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isEqualTo(1);
     }
 
     @Test
     void claimForBlingSync_pedidoDoSiteEntregue_naoPega() {
         Order order = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.PENDING, OrderChannel.SITE);
 
-        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE)).isZero();
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
+    }
+
+    @Test
+    void claimForBlingSync_failedNoLimiteDeTentativas_naoPega() {
+        Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
+        setBlingSyncAttempts(order.getId(), MAX_ATTEMPTS);
+
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isZero();
+        assertThat(reload(order).getBlingSyncStatus()).isEqualTo(BlingSyncStatus.FAILED);
+    }
+
+    @Test
+    void claimForBlingSync_failedAbaixoDoLimite_pega() {
+        Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.FAILED);
+        setBlingSyncAttempts(order.getId(), MAX_ATTEMPTS - 1);
+
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isEqualTo(1);
+    }
+
+    @Test
+    void claimForBlingSync_processingTravadoNoLimite_pegaDeNovo() {
+        Order order = persistBlingOrder(OrderStatus.PAID, BlingSyncStatus.PROCESSING);
+        setBlingSyncStartedAt(order.getId(), STALE_BEFORE.minusMinutes(1));
+        setBlingSyncAttempts(order.getId(), MAX_ATTEMPTS);
+
+        assertThat(orderRepository.claimForBlingSync(order.getId(), NOW, STALE_BEFORE, MAX_ATTEMPTS)).isEqualTo(1);
     }
 
     @Test
     void findIdsForBlingRetry_incluiVendaLocalEntregueEIgnoraSiteEntregue() {
         Order local = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.FAILED, OrderChannel.LOCAL);
         Order siteDelivered = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.FAILED, OrderChannel.SITE);
+        setPaidAt(local.getId(), STALE_BEFORE.minusMinutes(1));
+        setPaidAt(siteDelivered.getId(), STALE_BEFORE.minusMinutes(1));
         entityManager.clear();
 
         List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE);
@@ -374,6 +410,7 @@ class OrderRepositoryTest {
         assertThatThrownBy(() -> orderRepository.saveAndFlush(second))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
 
     private Order persistBlingOrder(OrderStatus status, BlingSyncStatus blingStatus) {
         return persistBlingOrder(status, blingStatus, OrderChannel.SITE);
