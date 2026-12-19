@@ -79,7 +79,7 @@ class BlingOrderSyncServiceTest {
             Function<String, JsonNode> call = invocation.getArgument(0);
             return call.apply(TOKEN);
         });
-        lenient().when(orderRepository.claimForBlingSync(eq(orderId), any(), any())).thenReturn(1);
+        lenient().when(orderRepository.claimForBlingSync(eq(orderId), any(), any(), anyInt())).thenReturn(1);
         lenient().when(orderRepository.findWithItemsById(orderId)).thenReturn(Optional.of(order));
         lenient().when(mapper.toSaleOrder(order, CONTACT_ID)).thenReturn(salePayload);
         lenient().when(mapper.toContact(order)).thenReturn(contactPayload);
@@ -130,7 +130,7 @@ class BlingOrderSyncServiceTest {
 
     @Test
     void sync_claimNaoPegou_retornaSkippedSemChamarBling() {
-        when(orderRepository.claimForBlingSync(eq(orderId), any(), any())).thenReturn(0);
+        when(orderRepository.claimForBlingSync(eq(orderId), any(), any(), anyInt())).thenReturn(0);
 
         BlingSyncOutcome outcome = service.sync(orderId);
 
@@ -141,11 +141,11 @@ class BlingOrderSyncServiceTest {
 
     @Test
     void sync_claimUsaAgoraEAgoraMenosStaleAfter() {
-        when(orderRepository.claimForBlingSync(eq(orderId), any(), any())).thenReturn(0);
+        when(orderRepository.claimForBlingSync(eq(orderId), any(), any(), anyInt())).thenReturn(0);
 
         service.sync(orderId);
 
-        verify(orderRepository).claimForBlingSync(orderId, NOW, NOW.minusMinutes(15));
+        verify(orderRepository).claimForBlingSync(orderId, NOW, NOW.minusMinutes(15), 5);
     }
 
     // ---------- caminho feliz ----------
@@ -480,7 +480,7 @@ class BlingOrderSyncServiceTest {
         assertThatThrownBy(() -> service.resend(orderId))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("não pode ser reenviado");
-        verify(orderRepository, never()).claimForBlingSync(any(), any(), any());
+        verify(orderRepository, never()).claimForBlingSync(any(), any(), any(), anyInt());
         verifyNoInteractions(blingClient);
     }
 
@@ -495,7 +495,7 @@ class BlingOrderSyncServiceTest {
         assertThat(outcome).isEqualTo(BlingSyncOutcome.SENT);
         InOrder inOrder = inOrder(orderRepository);
         inOrder.verify(orderRepository).resetBlingSyncForResend(orderId);
-        inOrder.verify(orderRepository).claimForBlingSync(eq(orderId), any(), any());
+        inOrder.verify(orderRepository).claimForBlingSync(eq(orderId), any(), any(), anyInt());
         inOrder.verify(orderRepository).markBlingSent(orderId, NOW);
     }
 
