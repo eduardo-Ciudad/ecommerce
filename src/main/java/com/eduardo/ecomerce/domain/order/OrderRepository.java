@@ -99,14 +99,16 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                AND (o.status = com.eduardo.ecomerce.domain.order.OrderStatus.PAID
                     OR (o.status = com.eduardo.ecomerce.domain.order.OrderStatus.DELIVERED
                         AND o.channel = com.eduardo.ecomerce.domain.order.OrderChannel.LOCAL))
-               AND (o.blingSyncStatus IN (com.eduardo.ecomerce.domain.order.BlingSyncStatus.PENDING,
-                                          com.eduardo.ecomerce.domain.order.BlingSyncStatus.FAILED)
+               AND ((o.blingSyncStatus IN (com.eduardo.ecomerce.domain.order.BlingSyncStatus.PENDING,
+                                           com.eduardo.ecomerce.domain.order.BlingSyncStatus.FAILED)
+                     AND o.blingSyncAttempts < :maxAttempts)
                     OR (o.blingSyncStatus = com.eduardo.ecomerce.domain.order.BlingSyncStatus.PROCESSING
                         AND o.blingSyncStartedAt < :staleBefore))
             """)
     int claimForBlingSync(@Param("id") UUID id,
                           @Param("now") LocalDateTime now,
-                          @Param("staleBefore") LocalDateTime staleBefore);
+                          @Param("staleBefore") LocalDateTime staleBefore,
+                          @Param("maxAttempts") int maxAttempts);
 
     /** Grava o id do pedido no Bling logo após o POST, antes do lançamento de estoque. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -157,7 +159,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             """)
     int resetBlingSyncForResend(@Param("id") UUID id);
 
-    /** Fila do scheduler: pendentes/falhas abaixo do limite de tentativas e PROCESSING travado. */
+    /**
+     * Varredura do scheduler: pendentes/falhas abaixo do limite de tentativas sem atividade há mais de staleAfter
+     * (a fila do RabbitMQ cuida dos recentes) e PROCESSING travado.
+     */
     @Query("""
             SELECT o.id FROM Order o
              WHERE (o.status = com.eduardo.ecomerce.domain.order.OrderStatus.PAID
@@ -165,7 +170,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                         AND o.channel = com.eduardo.ecomerce.domain.order.OrderChannel.LOCAL))
                AND ((o.blingSyncStatus IN (com.eduardo.ecomerce.domain.order.BlingSyncStatus.PENDING,
                                            com.eduardo.ecomerce.domain.order.BlingSyncStatus.FAILED)
-                     AND o.blingSyncAttempts < :maxAttempts)
+                     AND o.blingSyncAttempts < :maxAttempts
+                     AND COALESCE(o.blingSyncStartedAt, o.paidAt) < :staleBefore)
                     OR (o.blingSyncStatus = com.eduardo.ecomerce.domain.order.BlingSyncStatus.PROCESSING
                         AND o.blingSyncStartedAt < :staleBefore))
              ORDER BY o.paidAt ASC
