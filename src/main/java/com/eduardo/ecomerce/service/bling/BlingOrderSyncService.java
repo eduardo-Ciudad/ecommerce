@@ -42,7 +42,8 @@ public class BlingOrderSyncService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        if (orderRepository.claimForBlingSync(orderId, now, now.minus(properties.staleAfter())) == 0) {
+        if (orderRepository.claimForBlingSync(
+                orderId, now, now.minus(properties.staleAfter()), properties.maxAttempts()) == 0) {
             log.debug("Envio ao Bling ignorado — pedido {} não elegível ou já em processamento", orderId);
             return BlingSyncOutcome.SKIPPED;
         }
