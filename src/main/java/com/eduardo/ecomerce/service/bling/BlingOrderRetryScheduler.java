@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** Reenvia ao Bling pedidos PENDING/FAILED abaixo do limite de tentativas e PROCESSING travados. */
+/** Varredura de segurança: reenvia ao Bling pedidos parados (mensagem perdida ou RabbitMQ fora) e PROCESSING travados. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
