@@ -169,10 +169,7 @@ public class OrderService {
         return output;
     }
 
-    /**
-     * Venda de balcão registrada pelo admin. Baixa o estoque na hora, já sai DELIVERED e entra na
-     * fila do Bling pelo mesmo OrderPaidEvent do site (listener AFTER_COMMIT).
-     */
+
     @Transactional
     public OrderOutput createLocalSale(UUID adminId, CreateLocalSaleInput input) {
         User admin = userRepository.findById(adminId)
