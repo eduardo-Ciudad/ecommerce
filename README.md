@@ -1,166 +1,200 @@
+<div align="center">
+
 # GabiKids · API de e-commerce
 
-![Java](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=openjdk)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-green?style=flat-square&logo=springboot)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue?style=flat-square&logo=postgresql)
-![CI](https://github.com/eduardo-Ciudad/ecommerce/actions/workflows/ci.yml/badge.svg)
+**Backend da loja de moda infantil GabiKids, em produção para cliente**
 
-API REST da loja de roupas infantis GabiKids, em produção em [gabikidstore.com](https://gabikidstore.com). Cobre a loja virtual de ponta a ponta (catálogo, carrinho, frete, cupons e pagamento), a integração com o ERP Bling e as vendas feitas no balcão da loja física.
+![Java](https://img.shields.io/badge/Java_17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
+![Mercado Pago](https://img.shields.io/badge/Mercado_Pago-00B1EA?style=for-the-badge&logo=mercadopago&logoColor=white)
 
-Projeto desenvolvido por mim pela [CiudadLab](https://ciudadlab.com.br). O frontend está em [ecommerce-vanilla-frontend](https://github.com/eduardo-Ciudad/ecommerce-vanilla-frontend).
+[![CI](https://github.com/eduardo-Ciudad/ecommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/eduardo-Ciudad/ecommerce/actions/workflows/ci.yml)
+![Status](https://img.shields.io/badge/status-em_produção-16A34A?style=flat-square)
 
-## O problema
+[Loja](https://www.gabikidstore.com) · [Frontend](https://github.com/eduardo-Ciudad/ecommerce-vanilla-frontend) · [CiudadLab](https://ciudadlab.com.br)
 
-Antes do site, a loja vendia só pelo Instagram e pelo WhatsApp. Cada cliente precisava perguntar foto, tamanho e cor, e a dona respondia tudo à mão. Vendas se perdiam na demora. O estoque já ficava no Bling, então o site precisava conversar com ele em vez de criar um segundo controle.
+</div>
 
-## O que o sistema faz
+<br>
 
-**Loja virtual**
-* Catálogo sincronizado com o Bling, com categorias em dois níveis, várias imagens por produto e variações com tamanho, cor, SKU e GTIN
-* Carrinho persistente, endereços e frete em tempo real pelos Correios (PAC e SEDEX)
-* Cupons de desconto aplicados sobre o valor dos produtos
-* Checkout com Mercado Pago (Pix e cartão parcelado), com nova tentativa de pagamento por até 30 minutos depois de uma recusa
+<table align="center">
+  <tr>
+    <td align="center"><strong>900+</strong><br><sub>testes automatizados</sub></td>
+    <td align="center"><strong>49</strong><br><sub>migrations Flyway</sub></td>
+    <td align="center"><strong>6</strong><br><sub>integrações externas</sub></td>
+    <td align="center"><strong>1</strong><br><sub>estoque para site e loja física</sub></td>
+  </tr>
+</table>
 
-**Integração com o Bling**
-* OAuth2 completo, com tokens criptografados no banco
-* Sincronização de categorias, produtos e imagens (redimensionadas antes de ir para o storage)
-* Envio automático de cada pedido pago ao Bling, com baixa de estoque, nova tentativa automática e reenvio manual pelo admin
+## Sobre
 
-**Loja física**
-* Venda no balcão registrada pelo admin, com dinheiro, Pix, maquininha, link de pagamento ou fiado
-* Site e loja física usam o mesmo estoque, e o dashboard separa o faturamento por canal
+API REST da loja de roupas infantis GabiKids, em produção em [gabikidstore.com](https://www.gabikidstore.com). Cobre a loja virtual de ponta a ponta (catálogo, carrinho, frete, cupons e pagamento), a integração com o ERP Bling e as vendas feitas no balcão da loja física. Projeto desenvolvido por mim pela [CiudadLab](https://ciudadlab.com.br).
 
-**Administração e Google**
-* Dashboard com contadores, faturamento do mês e vendas dos últimos 30 dias
-* Gestão de pedidos, cupons e produtos, com busca exata por SKU e GTIN
-* Feed XML de produtos para o Google Merchant Center
+**O problema.** Antes do site, a loja vendia só pelo Instagram e pelo WhatsApp. Cada cliente precisava perguntar foto, tamanho e cor, e a dona respondia tudo à mão. Vendas se perdiam na demora. O estoque já ficava no Bling, então o site precisava conversar com ele em vez de criar um segundo controle.
 
-**Contas**
-* Cadastro com verificação de e-mail, login com access e refresh token, recuperação e troca de senha
-* Papéis ADMIN e CLIENT
+## Funcionalidades
+
+| Área | O que faz |
+|---|---|
+| **Catálogo** | Sincronizado com o Bling, categorias em dois níveis, várias imagens por produto e variações com tamanho, cor, SKU e GTIN |
+| **Compra** | Carrinho persistente, endereços, frete em tempo real pelos Correios (PAC e SEDEX) e cupons de desconto |
+| **Pagamento** | Pix pelo Mercado Pago e cartão pela InfinitePay ou pelo Mercado Pago, com retomada do pagamento enquanto o pedido estiver pendente |
+| **Bling** | OAuth2 com tokens criptografados, sincronização de categorias, produtos e imagens, envio de cada pedido pago com baixa de estoque e reenvio manual |
+| **Loja física** | Venda no balcão com dinheiro, Pix, maquininha, link de pagamento ou fiado, no mesmo estoque do site |
+| **Recuperação** | Lista de pedidos não pagos, modelo de mensagem e registro do contato feito por WhatsApp ou e-mail |
+| **Administração** | Dashboard com faturamento por canal, pedidos, cupons, produtos e busca exata por SKU e GTIN |
+| **Google** | Feed XML de produtos para o Merchant Center e login com Google |
+| **Contas** | Cadastro com verificação de e-mail, access e refresh token, recuperação e troca de senha, papéis ADMIN e CLIENT |
 
 ## Decisões técnicas
 
-**Pagamento não espera o Bling.** Quando um pagamento é aprovado, o pedido publica um `OrderPaidEvent`. O envio ao Bling roda num `@TransactionalEventListener(AFTER_COMMIT)` assíncrono: se a transação do pagamento falhar, o evento é descartado, e se o Bling estiver fora, o cliente não sente. Um scheduler tenta de novo a cada 10 minutos, até 5 vezes, e o `numeroLoja` do pedido garante que o mesmo pedido nunca entra duas vezes.
+**Pagamento não espera o Bling.** Quando um pagamento é aprovado, o pedido publica o evento `order.paid` no RabbitMQ depois do commit da transação. O `BlingOrderSyncConsumer` consome a fila `bling.order-sync`: se o Bling estiver fora, a mensagem vai para uma fila de retry com espera de 30 segundos e, depois de 10 entregas, para a DLQ. Um scheduler de segurança ainda varre os pedidos parados, e o `numeroLoja` garante que o mesmo pedido nunca entra duas vezes no Bling.
 
-**Estoque sem venda duplicada.** A variação de produto usa lock otimista (`@Version`), e as operações críticas do pedido usam `PESSIMISTIC_WRITE`. Um pedido pendente reserva o estoque por 30 minutos, e um scheduler libera os pedidos expirados a cada 5 minutos.
+**Estoque sem venda duplicada.** A variação de produto usa lock otimista (`@Version`) e as operações críticas do pedido usam `PESSIMISTIC_WRITE`. Um pedido pendente reserva o estoque por 30 minutos, e um scheduler libera os pedidos expirados.
 
 **Status do pedido com regras.** As transições permitidas (`PENDING → PAID → SHIPPED → DELIVERED`, com cancelamento só antes do envio) ficam no próprio enum, e qualquer outra mudança é recusada.
 
-**Webhook de pagamento confiável.** O webhook do Mercado Pago valida a assinatura HMAC SHA256, confere o valor pago com o valor do pedido e é idempotente.
+**Webhooks confiáveis.** O webhook do Mercado Pago valida a assinatura HMAC SHA256, confere o valor pago com o valor do pedido e é idempotente. Na InfinitePay, webhook e página de retorno passam pelo mesmo ponto de confirmação, que só marca o pedido como pago depois do `payment_check` no servidor.
 
 **Segredos e abuso.** Os tokens OAuth do Bling são criptografados com AES GCM num `AttributeConverter` do JPA. O rate limit é por IP (Bucket4j e Caffeine), e o cabeçalho de IP só é aceito quando vem de um proxy confiável.
 
 ## Arquitetura
 
-```
-Frontend (Vercel) ──HTTPS──► Nginx ──► API Spring Boot (Docker, VPS) ──► PostgreSQL
-                                              │
-                    Bling · Mercado Pago · Correios · Cloudflare R2 · SMTP
+```mermaid
+flowchart LR
+    FE[Frontend<br>Vercel] -->|HTTPS| NG[Nginx]
+    NG --> API[API Spring Boot<br>Docker na VPS]
+    API --> DB[(PostgreSQL 16)]
+    API -->|order.paid| MQ[[RabbitMQ]]
+    MQ --> BL[Bling ERP]
+    API --> PG[Mercado Pago<br>InfinitePay]
+    API --> CO[Correios]
+    API --> R2[Cloudflare R2]
 ```
 
-O código é organizado em camadas: controllers recebem a requisição, services concentram as regras de negócio, `domain` guarda as entidades e repositories, e `infra` isola cada integração externa.
+| Fila | Papel |
+|---|---|
+| `bling.order-sync` | Envio do pedido pago ao Bling |
+| `bling.order-sync.retry` | Espera de 30 segundos antes de nova tentativa |
+| `bling.order-sync.dlq` | Pedidos que esgotaram as tentativas, para análise |
 
 ```
 src/main/java/com/eduardo/ecomerce
-├── controller        # Endpoints REST
-├── domain            # Entidades JPA e repositories (pedido, produto, variação, cupom...)
-├── dto               # Entrada e saída da API
-├── email             # E-mails transacionais assíncronos
+├── controller        Endpoints REST
+├── application/port  Portas de saída, como o publicador de eventos do pedido
+├── domain            Entidades JPA e repositories
+├── dto               Entrada e saída da API
+├── email             E-mails transacionais assíncronos
 ├── infra
-│   ├── bling         # Cliente da API v3 do Bling e controle de requisições
-│   ├── config        # Mercado Pago, storage, OpenAPI, relógio
-│   ├── exception     # Tratamento global de erros
-│   ├── payment       # Validação de assinatura do webhook
-│   ├── persistence   # Criptografia AES GCM
-│   ├── security      # JWT, Spring Security, rate limit
-│   ├── shipping      # Cliente dos Correios
-│   └── validation    # Validação de CPF e CNPJ
+│   ├── bling         Cliente da API v3 do Bling
+│   ├── infinitepay   Checkout e confirmação da InfinitePay
+│   ├── messaging     Topologia, publisher e consumer do RabbitMQ
+│   ├── google        Verificação do ID token do Google
+│   ├── payment       Validação de assinatura do webhook
+│   ├── persistence   Criptografia AES GCM
+│   ├── security      JWT, Spring Security, rate limit
+│   └── shipping      Cliente dos Correios
 └── service
-    ├── bling         # Envio de pedidos ao Bling (listener, retry, mapper)
-    └── feed          # Feed do Google Merchant
+    ├── bling         Montagem e envio dos pedidos ao Bling
+    ├── payment       Checkout da InfinitePay
+    ├── recovery      Recuperação de pedidos não pagos
+    └── feed          Feed do Google Merchant
 ```
 
 ## Stack
 
-* Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security
-* PostgreSQL 16 e Flyway (36 migrations)
-* JWT com JJWT, Bucket4j e Caffeine
-* Mercado Pago SDK, API v3 do Bling, API dos Correios
-* AWS SDK S3 apontando para o Cloudflare R2, Thumbnailator para as imagens
-* Springdoc OpenAPI
-* JUnit 5, Mockito, MockWebServer
-* Docker e GitHub Actions
+| Camada | Tecnologias |
+|---|---|
+| Base | Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security |
+| Dados | PostgreSQL 16, Flyway (49 migrations) |
+| Mensageria | RabbitMQ 4 com Spring AMQP |
+| Integrações | Mercado Pago SDK, InfinitePay, API v3 do Bling, Correios, Google API Client |
+| Arquivos | AWS SDK S3 no Cloudflare R2, Thumbnailator |
+| Segurança | JJWT, Bucket4j, Caffeine |
+| Qualidade | JUnit 5, Mockito, MockWebServer, GitHub Actions |
+| Infra | Docker Compose, Nginx, VPS |
 
 ## Como rodar
 
-### Com Docker
+**Com Docker** (API, PostgreSQL e RabbitMQ)
 
 ```bash
 git clone https://github.com/eduardo-Ciudad/ecommerce.git
 cd ecommerce
-cp .env.example .env   # preencha as variáveis
+cp .env.example .env
 docker compose up --build
 ```
 
-A API sobe em `http://localhost:8081`, e as migrations rodam sozinhas.
+A API sobe em `http://localhost:8081` e as migrations rodam sozinhas.
 
-### Sem Docker
-
-Pré-requisitos: Java 17 e PostgreSQL com um banco `ecommerce_db`.
+**Sem Docker** (Java 17, PostgreSQL com o banco `ecommerce_db` e um RabbitMQ local)
 
 ```bash
-# exporte as variáveis do .env.example
 ./mvnw spring-boot:run
 ```
 
-Nesse caso a API sobe em `http://localhost:8080`.
+Nesse caso a API sobe em `http://localhost:8080`. O envio ao Bling e a InfinitePay vêm desligados por padrão (`BLING_ORDERS_ENABLED=false`, `INFINITEPAY_ENABLED=false`), para o projeto rodar sem essas contas.
 
-### Testes
+<details>
+<summary><strong>Variáveis de ambiente</strong></summary>
 
-```bash
-./mvnw test
-```
-
-### Variáveis de ambiente
+<br>
 
 Todas estão no [`.env.example`](.env.example), agrupadas por integração.
 
 | Grupo | Variáveis |
 |---|---|
 | Banco | `DB_USERNAME`, `DB_PASSWORD` |
-| Segurança | `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `TRUSTED_PROXIES`, `CORS_ORIGINS`, `FRONTEND_URL` |
+| Segurança | `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `TRUSTED_PROXIES`, `CORS_ORIGINS`, `FRONTEND_URL`, `GOOGLE_CLIENT_ID` |
+| RabbitMQ | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` |
 | Mercado Pago | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL` |
+| InfinitePay | `INFINITEPAY_*` |
 | Storage (R2) | `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, `STORAGE_PUBLIC_URL` |
 | E-mail | `MAIL_USERNAME`, `MAIL_PASSWORD`, `ADMIN_NOTIFICATION_EMAIL` |
 | Correios | `CORREIOS_*` |
 | Bling | `BLING_*` (OAuth) e `BLING_ORDERS_*` (envio de pedidos e venda no balcão) |
 
-O envio de pedidos ao Bling vem desligado por padrão (`BLING_ORDERS_ENABLED=false`), para o projeto rodar localmente sem uma conta Bling.
+</details>
 
-## Endpoints principais
+<details>
+<summary><strong>Endpoints principais</strong></summary>
+
+<br>
 
 A documentação completa fica em `/swagger-ui.html` com a aplicação rodando.
 
 | Área | Rotas |
 |---|---|
-| Autenticação | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` · `GET /auth/verify-email` |
+| Autenticação | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` · `GET /auth/verify-email` |
 | Catálogo | `GET /categories`, `GET /products`, `GET /products/{id}` · CRUD de produtos, variações e imagens (ADMIN) |
 | Carrinho e endereços | `/cart`, `/cart/items`, `/addresses` |
 | Frete | `GET /shipping/calculate` |
 | Cupons | `GET /coupons/validate` · CRUD em `/coupons` (ADMIN) |
 | Pedidos | `POST /orders`, `GET /orders`, `PUT /orders/{id}/cancel` |
-| Pagamento | `POST /payments/process`, `POST /payments/webhook` |
+| Pagamento | `POST /payments/process`, `POST /payments/webhook` · `POST /payments/infinitepay/checkout`, `/webhook`, `/confirm` |
 | Admin | `GET /admin/stats`, `GET /orders/admin`, `POST /orders/admin/local-sales`, `POST /orders/admin/{id}/bling/resend` |
+| Recuperação | `GET /admin/recovery/orders`, `GET /admin/recovery/orders/{id}/template`, `POST /admin/recovery/orders/{id}/contacts`, `/email` |
 | Bling | `GET /bling/authorize`, `GET /bling/callback`, `POST /bling/sync/categories`, `POST /bling/sync/products` |
 | Google | `GET /feeds/google.xml` |
 
+</details>
+
 ## Testes
 
-São mais de 470 testes em 45 classes, cobrindo as regras de pedido, estoque, pagamento, cupons, venda no balcão, envio ao Bling, frete, autenticação e as regras de autorização de cada rota. As chamadas HTTP aos serviços externos são testadas com MockWebServer.
+```bash
+./mvnw test
+```
+
+São mais de 900 testes em mais de 70 classes, cobrindo as regras de pedido, estoque, pagamento (Mercado Pago e InfinitePay), cupons, venda no balcão, fila e envio ao Bling, recuperação de pedidos, frete, login com Google e as regras de autorização de cada rota. As chamadas HTTP aos serviços externos são testadas com MockWebServer.
 
 O CI no GitHub Actions roda `mvn verify` contra um PostgreSQL 16 a cada push e pull request na `main`.
 
-## Autor
+<br>
 
-Eduardo · [CiudadLab](https://ciudadlab.com.br) · [LinkedIn](https://www.linkedin.com/in/eduardociudadf) · [GitHub](https://github.com/eduardo-Ciudad)
+<div align="center">
+
+Feito por **Eduardo** na [CiudadLab](https://ciudadlab.com.br) · [LinkedIn](https://www.linkedin.com/in/eduardociudadf) · [GitHub](https://github.com/eduardo-Ciudad)
+
+</div>
