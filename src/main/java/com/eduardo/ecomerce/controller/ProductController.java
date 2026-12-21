@@ -5,7 +5,9 @@ import com.eduardo.ecomerce.domain.product.SeasonalCollection;
 import com.eduardo.ecomerce.domain.productvariant.SizeRange;
 import com.eduardo.ecomerce.dto.input.product.ProductInput;
 import com.eduardo.ecomerce.dto.output.common.PageResponse;
+import com.eduardo.ecomerce.dto.output.product.ProductComplementOutput;
 import com.eduardo.ecomerce.dto.output.product.ProductOutput;
+import com.eduardo.ecomerce.service.ProductComplementService;
 import com.eduardo.ecomerce.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -33,6 +35,7 @@ import java.util.UUID;
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductComplementService productComplementService;
 
     @PostMapping
     @Operation(summary = "Criar produto", description = "Cria um novo produto. Requer perfil ADMIN.")
@@ -91,6 +94,21 @@ public class ProductController {
     })
     public ResponseEntity<ProductOutput> findById(@PathVariable UUID id) {
         return ResponseEntity.ok(productService.findById(id));
+    }
+
+    @GetMapping("/{id}/complement")
+    @Operation(summary = "Peça do Comprar junto", description = "Sugere uma peça de categoria complementar com cor que combina com a escolhida")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Peça sugerida"),
+            @ApiResponse(responseCode = "204", description = "Nenhuma peça combina"),
+            @ApiResponse(responseCode = "404", description = "Produto não encontrado")
+    })
+    public ResponseEntity<ProductComplementOutput> findComplement(@PathVariable UUID id,
+                                                                  @RequestParam(required = false) String color,
+                                                                  @RequestParam(required = false) String size) {
+        return productComplementService.findComplement(id, color, size)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PutMapping("/{id}")

@@ -86,6 +86,9 @@ class SecurityConfigAuthorizationTest {
     @MockitoBean
     private InfinitePayCheckoutService infinitePayCheckoutService;
 
+    @MockitoBean
+    private com.eduardo.ecomerce.service.ProductComplementService productComplementService;
+
     @Test
     @DisplayName("Webhook da InfinitePay é público (sem autenticação)")
     void infinitePayWebhookIsPublic() throws Exception {
@@ -242,6 +245,11 @@ class SecurityConfigAuthorizationTest {
                         "produto público sem autenticação",
                         get("/products"),
                         HttpStatus.OK.value()
+                ),
+                Arguments.of(
+                        "peça do comprar junto pública sem autenticação",
+                        get("/products/" + java.util.UUID.randomUUID() + "/complement"),
+                        HttpStatus.NO_CONTENT.value()
                 ),
                 Arguments.of(
                         "alteração de senha sem autenticação",

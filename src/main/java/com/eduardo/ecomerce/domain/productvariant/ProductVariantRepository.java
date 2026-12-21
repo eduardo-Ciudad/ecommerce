@@ -44,6 +44,19 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             """)
     List<ProductVariant> findAllForFeed();
 
+    /** Variantes com estoque que podem ser sugeridas no "Comprar junto". */
+    @Query("""
+            SELECT v FROM ProductVariant v
+            JOIN FETCH v.product p
+            WHERE p.active = true
+              AND p.category.id IN :categoryIds
+              AND p.id <> :excludedProductId
+              AND v.stock > 0
+              AND p.imageUrl IS NOT NULL AND p.imageUrl <> ''
+            """)
+    List<ProductVariant> findComplementCandidates(@Param("categoryIds") Collection<UUID> categoryIds,
+                                                  @Param("excludedProductId") UUID excludedProductId);
+
     // ---------- Dashboard do admin (só variantes de produto ativo, as que aparecem na loja) ----------
 
     @Query("SELECT COUNT(v) FROM ProductVariant v WHERE v.product.active = true")
