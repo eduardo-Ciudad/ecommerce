@@ -141,6 +141,10 @@ public class Order {
     @Column(name = "customer_name", length = 100)
     private String customerName;
 
+    /** Só venda local: observação livre do admin sobre a venda (pode ficar vazia). */
+    @Column(name = "notes", length = 500)
+    private String notes;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private List<OrderItem> items = new ArrayList<>();
 

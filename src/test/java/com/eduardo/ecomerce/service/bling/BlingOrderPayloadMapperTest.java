@@ -572,4 +572,22 @@ class BlingOrderPayloadMapperTest {
         order.setPaymentTransactionId("trx-1");
         order.setPaymentInstallments(3);
     }
+
+    @Test
+    void vendaLocal_comObservacao_vaiNasObservacoesInternas() {
+        asLocalSale("cash", "Cris vizinha");
+        order.setNotes("Retira sábado");
+
+        assertThat(sale().path("observacoesInternas").asText())
+                .contains("Cliente: Cris vizinha", "Pagamento:")
+                .endsWith(" · Obs: Retira sábado");
+    }
+
+    @Test
+    void vendaLocal_semObservacao_naoAcrescentaObs() {
+        asLocalSale("cash", "Cris vizinha");
+        order.setNotes(null);
+
+        assertThat(sale().path("observacoesInternas").asText()).doesNotContain("Obs:");
+    }
 }

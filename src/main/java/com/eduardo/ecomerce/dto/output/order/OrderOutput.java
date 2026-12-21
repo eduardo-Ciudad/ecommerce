@@ -39,5 +39,6 @@ public record OrderOutput(
         String customerName,
         String paymentMethod,
         CustomerContactInfo customer, // null fora das rotas de admin
-        PaymentDetailsInfo payment // null fora das rotas de admin
+        PaymentDetailsInfo payment, // null fora das rotas de admin
+        String notes // só venda local
 ) { }

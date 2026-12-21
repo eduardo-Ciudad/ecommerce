@@ -191,6 +191,9 @@ public class BlingOrderPayloadMapper {
                     .append("Venda loja física GabiKids #").append(order.getId())
                     .append(" · Cliente: ").append(firstNonBlank(order.getCustomerName(), "não informado"))
                     .append(" · Pagamento: ").append(localPaymentLabel(order));
+            if (order.getNotes() != null && !order.getNotes().isBlank()) {
+                notes.append(" · Obs: ").append(order.getNotes().trim());
+            }
             return notes.toString();
         }
         StringBuilder notes = new StringBuilder()

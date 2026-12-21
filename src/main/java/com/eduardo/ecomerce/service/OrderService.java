@@ -202,6 +202,7 @@ public class OrderService {
         order.setCustomerPhone(DocumentNumbers.onlyDigits(blankToNull(input.customerPhone())));
         order.setCustomerDocument(DocumentNumbers.onlyDigits(blankToNull(input.customerDocument())));
         order.setBlingContactId(input.blingContactId());
+        order.setNotes(blankToNull(input.notes()));
 
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<UUID, Integer> entry : quantities.entrySet()) {
@@ -522,7 +523,8 @@ public class OrderService {
                 order.getCustomerName(),
                 order.getPaymentMethod(),
                 customer,
-                payment
+                payment,
+                order.getNotes()
         );
     }
 

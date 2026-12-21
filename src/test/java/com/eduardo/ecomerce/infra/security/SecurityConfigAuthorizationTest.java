@@ -232,7 +232,7 @@ class SecurityConfigAuthorizationTest {
                 null, java.math.BigDecimal.ZERO,
                 false, null, null,
                 com.eduardo.ecomerce.domain.order.OrderChannel.SITE, null, null,
-                null, null
+                null, null, null
         );
     }
 

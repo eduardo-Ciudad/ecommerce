@@ -447,4 +447,34 @@ class mmOrderServiceLocalSaleTest {
         assertThat(vestido.getStock()).isEqualTo(7);
         verify(productVariantRepository, times(1)).save(vestido);
     }
+
+    private CreateLocalSaleInput inputWithNotes(String notes) {
+        return new CreateLocalSaleInput(
+                List.of(new Item(vestido.getId(), 1)), LocalPaymentMethod.CASH, "Cris vizinha", PHONE,
+                null, null, null, notes);
+    }
+
+    @Test
+    void vendaLocal_comObservacao_gravaTextoSemEspacosNasPontasEDevolveNaSaida() {
+        OrderOutput output = orderService.createLocalSale(adminId, inputWithNotes("  Retira sábado, embrulhar pra presente "));
+
+        assertThat(savedOrder().getNotes()).isEqualTo("Retira sábado, embrulhar pra presente");
+        assertThat(output.notes()).isEqualTo("Retira sábado, embrulhar pra presente");
+    }
+
+    @Test
+    void vendaLocal_observacaoEmBranco_viraNull() {
+        orderService.createLocalSale(adminId, inputWithNotes("   "));
+
+        assertThat(savedOrder().getNotes()).isNull();
+    }
+
+    @Test
+    void vendaLocal_semObservacao_registraNormalmente() {
+        OrderOutput output = orderService.createLocalSale(adminId, inputWithNotes(null));
+
+        assertThat(savedOrder().getNotes()).isNull();
+        assertThat(output.notes()).isNull();
+        assertThat(output.total()).isEqualByComparingTo("49.90");
+    }
 }

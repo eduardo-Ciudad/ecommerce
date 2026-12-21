@@ -153,4 +153,25 @@ class CreateLocalSaleInputValidationTest {
         assertThat(invalidFieldsForItem(CreateLocalSaleInput.Item.avulso("x".repeat(101), 1, new BigDecimal("12.00"))))
                 .containsExactly("items[0].description");
     }
+
+    private static CreateLocalSaleInput inputWithNotes(String notes) {
+        return new CreateLocalSaleInput(
+                List.of(new CreateLocalSaleInput.Item(UUID.randomUUID(), 1)),
+                LocalPaymentMethod.CASH, "Cris vizinha", "17996247172", null, null, null, notes);
+    }
+
+    @Test
+    void observacaoCom500Caracteres_valido() {
+        assertThat(validator.validate(inputWithNotes("a".repeat(500)))).isEmpty();
+    }
+
+    @Test
+    void observacaoCom501Caracteres_invalido() {
+        assertThat(invalidFields(inputWithNotes("a".repeat(501)))).containsExactly("notes");
+    }
+
+    @Test
+    void semObservacao_valido() {
+        assertThat(validator.validate(inputWithNotes(null))).isEmpty();
+    }
 }

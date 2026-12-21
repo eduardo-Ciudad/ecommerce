@@ -44,11 +44,20 @@ public record CreateLocalSaleInput(
         BigDecimal discountAmount,
 
         @Positive(message = "Contato do Bling inválido")
-        Long blingContactId
+        Long blingContactId,
+
+        @Size(max = 500, message = "Observação deve ter no máximo 500 caracteres")
+        String notes
 ) {
     public CreateLocalSaleInput(List<Item> items, LocalPaymentMethod paymentMethod, String customerName,
                                 String customerPhone, String customerDocument, BigDecimal discountAmount) {
-        this(items, paymentMethod, customerName, customerPhone, customerDocument, discountAmount, null);
+        this(items, paymentMethod, customerName, customerPhone, customerDocument, discountAmount, null, null);
+    }
+
+    public CreateLocalSaleInput(List<Item> items, LocalPaymentMethod paymentMethod, String customerName,
+                                String customerPhone, String customerDocument, BigDecimal discountAmount,
+                                Long blingContactId) {
+        this(items, paymentMethod, customerName, customerPhone, customerDocument, discountAmount, blingContactId, null);
     }
 
     /** Sem contato escolhido do Bling, o celular é obrigatório porque o Bling exige ao criar o contato. */
