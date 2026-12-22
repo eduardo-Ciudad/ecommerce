@@ -10,6 +10,11 @@ public class MessagingTopology {
 
     public static final String BLING_ORDER_SYNC_QUEUE = "bling.order-sync";
     public static final String BLING_ORDER_SYNC_RETRY_QUEUE = "bling.order-sync.retry";
+    public static final String BLING_ORDER_SYNC_RETRY_2M_QUEUE = "bling.order-sync.retry.2m";
+    public static final String BLING_ORDER_SYNC_RETRY_10M_QUEUE = "bling.order-sync.retry.10m";
+    public static final String BLING_ORDER_SYNC_RETRY_30M_QUEUE = "bling.order-sync.retry.30m";
+    public static final String BLING_RETRY_ATTEMPT_HEADER = "bling-retry-attempt";
+
     public static final String BLING_ORDER_SYNC_DLQ = "bling.order-sync.dlq";
 
     private MessagingTopology() {
