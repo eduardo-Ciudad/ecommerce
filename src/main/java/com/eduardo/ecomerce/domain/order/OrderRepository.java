@@ -160,22 +160,25 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     int resetBlingSyncForResend(@Param("id") UUID id);
 
     /**
-     * Varredura do scheduler: pendentes/falhas abaixo do limite de tentativas sem atividade há mais de staleAfter
-     * (a fila do RabbitMQ cuida dos recentes) e PROCESSING travado.
+     * Varredura do scheduler: PENDING e PROCESSING parados desde antes de staleBefore, e FAILED parado desde
+     * antes de failedBefore (corte maior que a última espera do retry, para não competir com a fila).
      */
     @Query("""
             SELECT o.id FROM Order o
              WHERE (o.status = com.eduardo.ecomerce.domain.order.OrderStatus.PAID
                     OR (o.status = com.eduardo.ecomerce.domain.order.OrderStatus.DELIVERED
                         AND o.channel = com.eduardo.ecomerce.domain.order.OrderChannel.LOCAL))
-               AND ((o.blingSyncStatus IN (com.eduardo.ecomerce.domain.order.BlingSyncStatus.PENDING,
-                                           com.eduardo.ecomerce.domain.order.BlingSyncStatus.FAILED)
+               AND ((o.blingSyncStatus = com.eduardo.ecomerce.domain.order.BlingSyncStatus.PENDING
                      AND o.blingSyncAttempts < :maxAttempts
                      AND COALESCE(o.blingSyncStartedAt, o.paidAt) < :staleBefore)
+                    OR (o.blingSyncStatus = com.eduardo.ecomerce.domain.order.BlingSyncStatus.FAILED
+                        AND o.blingSyncAttempts < :maxAttempts
+                        AND COALESCE(o.blingSyncStartedAt, o.paidAt) < :failedBefore)
                     OR (o.blingSyncStatus = com.eduardo.ecomerce.domain.order.BlingSyncStatus.PROCESSING
                         AND o.blingSyncStartedAt < :staleBefore))
              ORDER BY o.paidAt ASC
             """)
     List<UUID> findIdsForBlingRetry(@Param("maxAttempts") int maxAttempts,
-                                    @Param("staleBefore") LocalDateTime staleBefore);
+                                    @Param("staleBefore") LocalDateTime staleBefore,
+                                    @Param("failedBefore") LocalDateTime failedBefore);
 }
