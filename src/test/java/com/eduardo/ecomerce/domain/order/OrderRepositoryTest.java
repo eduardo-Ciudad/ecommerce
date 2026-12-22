@@ -70,6 +70,7 @@ class OrderRepositoryTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 19, 15, 0);
     private static final LocalDateTime STALE_BEFORE = NOW.minusMinutes(15);
+    private static final LocalDateTime FAILED_BEFORE = NOW.minusMinutes(45);
     private static final int MAX_ATTEMPTS = 5;
 
     // ----- claimForBlingSync -----
@@ -203,20 +204,20 @@ class OrderRepositoryTest {
         Order cancelled = persistBlingOrder(OrderStatus.CANCELLED, BlingSyncStatus.PENDING);
 
         setPaidAt(pending.getId(), NOW.minusMinutes(16));
-        setPaidAt(failed.getId(), NOW.minusMinutes(30));
-        setBlingSyncStartedAt(failed.getId(), STALE_BEFORE.minusMinutes(1));
+        setPaidAt(failed.getId(), NOW.minusMinutes(50));
+        setBlingSyncStartedAt(failed.getId(), FAILED_BEFORE.minusMinutes(1));
         setPaidAt(stuck.getId(), NOW.minusMinutes(20));
         setBlingSyncStartedAt(stuck.getId(), STALE_BEFORE.minusMinutes(1));
         setPaidAt(recentPending.getId(), NOW.minusMinutes(5));
-        setPaidAt(recentFailed.getId(), NOW.minusMinutes(30));
-        setBlingSyncStartedAt(recentFailed.getId(), NOW.minusMinutes(2));
+        setPaidAt(recentFailed.getId(), NOW.minusMinutes(50));
+        setBlingSyncStartedAt(recentFailed.getId(), NOW.minusMinutes(20));
         setBlingSyncStartedAt(recentProcessing.getId(), NOW.minusMinutes(1));
-        setPaidAt(exhausted.getId(), NOW.minusMinutes(40));
+        setPaidAt(exhausted.getId(), NOW.minusMinutes(60));
         setBlingSyncAttempts(exhausted.getId(), MAX_ATTEMPTS);
         setPaidAt(cancelled.getId(), NOW.minusMinutes(40));
         entityManager.clear();
 
-        List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE);
+        List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE, FAILED_BEFORE);
 
         assertThat(result).containsExactly(failed.getId(), stuck.getId(), pending.getId());
         assertThat(result).doesNotContain(recentPending.getId(), recentFailed.getId(), recentProcessing.getId(),
@@ -319,11 +320,11 @@ class OrderRepositoryTest {
     void findIdsForBlingRetry_incluiVendaLocalEntregueEIgnoraSiteEntregue() {
         Order local = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.FAILED, OrderChannel.LOCAL);
         Order siteDelivered = persistBlingOrder(OrderStatus.DELIVERED, BlingSyncStatus.FAILED, OrderChannel.SITE);
-        setPaidAt(local.getId(), STALE_BEFORE.minusMinutes(1));
-        setPaidAt(siteDelivered.getId(), STALE_BEFORE.minusMinutes(1));
+        setPaidAt(local.getId(), FAILED_BEFORE.minusMinutes(1));
+        setPaidAt(siteDelivered.getId(), FAILED_BEFORE.minusMinutes(1));
         entityManager.clear();
 
-        List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE);
+        List<UUID> result = orderRepository.findIdsForBlingRetry(MAX_ATTEMPTS, STALE_BEFORE, FAILED_BEFORE);
 
         assertThat(result).contains(local.getId()).doesNotContain(siteDelivered.getId());
     }
