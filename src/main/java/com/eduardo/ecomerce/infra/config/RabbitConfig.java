@@ -1,22 +1,20 @@
 package com.eduardo.ecomerce.infra.config;
 
 
+import com.eduardo.ecomerce.infra.messaging.BlingRetryLevel;
 import com.eduardo.ecomerce.infra.messaging.MessagingTopology;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration
 public class RabbitConfig {
 
-    private final int retryDelayMs;
-
-    public RabbitConfig(@Value("${app.messaging.bling-order-sync.retry-delay-ms}")  int retryDelayMs) {
-        this.retryDelayMs = retryDelayMs;
-    }
 
     @Bean
     public TopicExchange eventsExchange() {
@@ -49,12 +47,20 @@ public class RabbitConfig {
     }
 
     @Bean
-    public Queue blingOrderSyncRetryQueue() {
-        return QueueBuilder.durable(MessagingTopology.BLING_ORDER_SYNC_RETRY_QUEUE)
-                .ttl((int) retryDelayMs)
-                .deadLetterExchange("")
-                .deadLetterRoutingKey(MessagingTopology.BLING_ORDER_SYNC_QUEUE)
-                .build();
+    public Declarables blingOrderSyncRetryTopology() {
+        List<Declarable> declarables = new ArrayList<>();
+        for (BlingRetryLevel level : BlingRetryLevel.values()) {
+            Queue queue = QueueBuilder.durable(level.queue())
+                    .ttl(level.ttlMs())
+                    .deadLetterExchange("")
+                    .deadLetterRoutingKey(MessagingTopology.BLING_ORDER_SYNC_QUEUE)
+                    .build();
+            declarables.add(queue);
+            declarables.add(BindingBuilder.bind(queue)
+                    .to(retryExchange())
+                    .with(level.routingKey()));
+        }
+        return new Declarables(declarables);
     }
 
     @Bean
@@ -69,12 +75,7 @@ public class RabbitConfig {
                 .with(MessagingTopology.ORDER_PAID_ROUTING_KEY);
     }
 
-    @Bean
-    public Binding blingOrderSyncRetryBinding() {
-        return BindingBuilder.bind(blingOrderSyncRetryQueue())
-                .to(retryExchange())
-                .with(MessagingTopology.BLING_ORDER_SYNC_QUEUE);
-    }
+
 
     @Bean
     public Binding blingOrderSyncDlqBinding() {
