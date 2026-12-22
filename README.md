@@ -50,7 +50,7 @@ API REST da loja de roupas infantis GabiKids, em produção em [gabikidstore.com
 
 ## Decisões técnicas
 
-**Pagamento não espera o Bling.** Quando um pagamento é aprovado, o pedido publica o evento `order.paid` no RabbitMQ depois do commit da transação. O `BlingOrderSyncConsumer` consome a fila `bling.order-sync`: se o Bling estiver fora, a mensagem vai para uma fila de retry com espera de 30 segundos e, depois de 10 entregas, para a DLQ. Um scheduler de segurança ainda varre os pedidos parados, e o `numeroLoja` garante que o mesmo pedido nunca entra duas vezes no Bling.
+**Pagamento não espera o Bling.** Quando um pagamento é aprovado, o pedido publica o evento `order.paid` no RabbitMQ depois do commit da transação. O `BlingOrderSyncConsumer` consome a fila `bling.order-sync`: se o Bling estiver fora, a mensagem passa por filas de espera crescente (30 segundos, 2, 10 e 30 minutos) antes de cada nova tentativa. Depois de 5 falhas, o pedido fica como `FAILED` e pode ser reenviado pelo admin. Um scheduler de segurança ainda varre os pedidos parados, e o `numeroLoja` garante que o mesmo pedido nunca entra duas vezes no Bling.
 
 **Estoque sem venda duplicada.** A variação de produto usa lock otimista (`@Version`) e as operações críticas do pedido usam `PESSIMISTIC_WRITE`. Um pedido pendente reserva o estoque por 30 minutos, e um scheduler libera os pedidos expirados.
 
@@ -77,8 +77,11 @@ flowchart LR
 | Fila | Papel |
 |---|---|
 | `bling.order-sync` | Envio do pedido pago ao Bling |
-| `bling.order-sync.retry` | Espera de 30 segundos antes de nova tentativa |
-| `bling.order-sync.dlq` | Pedidos que esgotaram as tentativas, para análise |
+| `bling.order-sync.retry` | Espera de 30 segundos após a 1ª falha |
+| `bling.order-sync.retry.2m` | Espera de 2 minutos após a 2ª falha |
+| `bling.order-sync.retry.10m` | Espera de 10 minutos após a 3ª falha |
+| `bling.order-sync.retry.30m` | Espera de 30 minutos após a 4ª falha |
+| `bling.order-sync.dlq` | Mensagens inválidas ou rejeitadas 10 vezes por erro inesperado, para análise |
 
 ```
 src/main/java/com/eduardo/ecomerce
