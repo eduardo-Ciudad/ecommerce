@@ -19,6 +19,7 @@ public record BlingOrderProperties(
         PaymentMethods paymentMethod,
         @DefaultValue("5") int maxAttempts,
         @DefaultValue("15m") Duration staleAfter,
+        @DefaultValue("45m") Duration failedStaleAfter,
         Local local
 ) {
 
