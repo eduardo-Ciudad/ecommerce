@@ -31,7 +31,9 @@ public class BlingOrderRetryScheduler {
 
         LocalDateTime now = LocalDateTime.now(clock);
         List<UUID> ids = orderRepository.findIdsForBlingRetry(
-                properties.maxAttempts(), now.minus(properties.staleAfter()));
+                properties.maxAttempts(),
+                now.minus(properties.staleAfter()),
+                now.minus(properties.failedStaleAfter()));
         if (ids.isEmpty()) {
             return;
         }
