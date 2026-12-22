@@ -4,7 +4,6 @@ import com.eduardo.ecomerce.service.bling.BlingOrderSyncService;
 import com.eduardo.ecomerce.service.bling.BlingSyncOutcome;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,10 +52,36 @@ public class BlingOrderSyncConsumer {
 
         BlingSyncOutcome outcome = syncService.sync(payload.orderId());
         if (outcome == BlingSyncOutcome.FAILED) {
-            throw new AmqpRejectAndDontRequeueException(
-                    "Envio do pedido " + payload.orderId() + " ao Bling falhou, indo para o retry");
+            scheduleRetry(payload, readAttempt(message));
+            return;
         }
         log.info("Pedido {} processado pela fila do Bling: {}", payload.orderId(), outcome);
+    }
+
+    private void scheduleRetry(OrderPaidMessage payload, int attempt) {
+        BlingRetryLevel.forAttempt(attempt).ifPresentOrElse(
+                level -> publishRetry(payload, level, attempt + 1),
+                () -> log.error("Pedido {} esgotou as esperas do retry do Bling, reenvio só pelo admin",
+                        payload.orderId()));
+    }
+
+    private void publishRetry(OrderPaidMessage payload, BlingRetryLevel level, int nextAttempt) {
+        rabbitTemplate.convertAndSend(
+                MessagingTopology.RETRY_EXCHANGE,
+                level.routingKey(),
+                payload,
+                message -> {
+                    message.getMessageProperties()
+                            .setHeader(MessagingTopology.BLING_RETRY_ATTEMPT_HEADER, nextAttempt);
+                    return message;
+                });
+        log.warn("Pedido {} falhou no Bling, nova tentativa em {}s", payload.orderId(), level.ttlMs() / 1000);
+    }
+
+    private int readAttempt(Message message) {
+        Object attempt = message.getMessageProperties()
+                .getHeaders().get(MessagingTopology.BLING_RETRY_ATTEMPT_HEADER);
+        return attempt instanceof Number number ? number.intValue() : 0;
     }
 
     private OrderPaidMessage readPayload(Message message) {
