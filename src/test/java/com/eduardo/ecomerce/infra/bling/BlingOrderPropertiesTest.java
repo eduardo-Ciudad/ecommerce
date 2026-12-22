@@ -2,6 +2,7 @@ package com.eduardo.ecomerce.infra.bling;
 
 import com.eduardo.ecomerce.domain.order.PaymentProvider;
 import org.junit.jupiter.api.Test;
+import com.eduardo.ecomerce.infra.messaging.BlingRetryLevel;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
@@ -26,7 +27,8 @@ class BlingOrderPropertiesTest {
                 "bling.orders.payment-method.pix", "9042991",
                 "bling.orders.payment-method.credit-card", "11412042",
                 "bling.orders.max-attempts", "7",
-                "bling.orders.stale-after", "20m"
+                "bling.orders.stale-after", "20m",
+                "bling.orders.failed-stale-after", "50m"
         ));
     }
 
@@ -92,6 +94,7 @@ class BlingOrderPropertiesTest {
         assertThat(props.paymentMethod().creditCard()).isEqualTo(11412042L);
         assertThat(props.maxAttempts()).isEqualTo(7);
         assertThat(props.staleAfter()).isEqualTo(Duration.ofMinutes(20));
+        assertThat(props.failedStaleAfter()).isEqualTo(Duration.ofMinutes(50));
     }
 
     @Test
@@ -101,6 +104,17 @@ class BlingOrderPropertiesTest {
         assertThat(props.enabled()).isFalse();
         assertThat(props.maxAttempts()).isEqualTo(5);
         assertThat(props.staleAfter()).isEqualTo(Duration.ofMinutes(15));
+        assertThat(props.failedStaleAfter()).isEqualTo(Duration.ofMinutes(45));
+    }
+
+    @Test
+    void padroes_combinamComAsEsperasDoRetryNaFila() {
+        BlingOrderProperties props = bind(Map.of());
+        BlingRetryLevel[] levels = BlingRetryLevel.values();
+        Duration longestWait = Duration.ofMillis(levels[levels.length - 1].ttlMs());
+
+        assertThat(props.failedStaleAfter()).isGreaterThan(longestWait);
+        assertThat(props.maxAttempts()).isEqualTo(levels.length + 1);
     }
 
     @Test
