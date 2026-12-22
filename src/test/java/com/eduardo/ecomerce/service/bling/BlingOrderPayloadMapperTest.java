@@ -104,7 +104,7 @@ class BlingOrderPayloadMapperTest {
         return new BlingOrderProperties(
                 true, 206333320L, 15L,
                 new BlingOrderProperties.PaymentMethods(9042991L, 11412042L, 11999999L),
-                5, Duration.ofMinutes(15),
+                5, Duration.ofMinutes(15), Duration.ofMinutes(45),
                 new BlingOrderProperties.Local(777L, 9L, new BlingOrderProperties.LocalPaymentMethods(
                         1001L, 1002L, 1003L, 1004L, 1005L)));
     }
