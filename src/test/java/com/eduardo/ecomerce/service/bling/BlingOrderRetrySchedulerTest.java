@@ -34,7 +34,7 @@ class BlingOrderRetrySchedulerTest {
         BlingOrderProperties properties = new BlingOrderProperties(
                 enabled, 206333320L, 15L,
                 new BlingOrderProperties.PaymentMethods(9042991L, 11412042L, null),
-                5, Duration.ofMinutes(15),
+                5, Duration.ofMinutes(15), Duration.ofMinutes(45),
                 new BlingOrderProperties.Local(777L, 9L, new BlingOrderProperties.LocalPaymentMethods(
                         1001L, 1002L, 1003L, 1004L, 1005L)));
         return new BlingOrderRetryScheduler(orderRepository, syncService, properties, clock);
@@ -51,7 +51,7 @@ class BlingOrderRetrySchedulerTest {
     void retryPending_habilitado_buscaFilaComLimiteEStaleESincronizaNaOrdem() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
-        when(orderRepository.findIdsForBlingRetry(5, NOW.minusMinutes(15))).thenReturn(List.of(first, second));
+        when(orderRepository.findIdsForBlingRetry(5, NOW.minusMinutes(15), NOW.minusMinutes(45))).thenReturn(List.of(first, second));
 
         scheduler(true).retryPending();
 
@@ -62,7 +62,7 @@ class BlingOrderRetrySchedulerTest {
 
     @Test
     void retryPending_filaVazia_naoChamaSync() {
-        when(orderRepository.findIdsForBlingRetry(anyInt(), any())).thenReturn(List.of());
+        when(orderRepository.findIdsForBlingRetry(anyInt(), any(), any())).thenReturn(List.of());
 
         scheduler(true).retryPending();
 
@@ -73,7 +73,7 @@ class BlingOrderRetrySchedulerTest {
     void retryPending_excecaoEmUmPedido_segueParaOsProximos() {
         UUID failing = UUID.randomUUID();
         UUID next = UUID.randomUUID();
-        when(orderRepository.findIdsForBlingRetry(5, NOW.minusMinutes(15))).thenReturn(List.of(failing, next));
+        when(orderRepository.findIdsForBlingRetry(5, NOW.minusMinutes(15), NOW.minusMinutes(45))).thenReturn(List.of(failing, next));
         when(syncService.sync(failing)).thenThrow(new RuntimeException("boom"));
 
         scheduler(true).retryPending();
